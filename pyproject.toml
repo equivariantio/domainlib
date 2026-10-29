@@ -1,0 +1,98 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "domainlib"
+version = "0.1.0"
+description = "Minimal framework for ML domain definitions."
+requires-python = ">=3.12"
+authors = []
+readme = "README.md"
+license = "MIT"
+keywords = [
+    "machine-learning",
+]
+classifiers = [
+    "Programming Language :: Python",
+    "Operating System :: OS Independent",
+    "Development Status :: 3 - Alpha",
+
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+]
+dependencies = [
+    "torch",
+    "numpy",
+    "tqdm",
+    "colorama"
+]
+
+[project.scripts]
+domainlib = "domainlib.__main__:main"
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel",
+]
+doc = [
+    "furo",
+    # "pydata-sphinx-theme",
+    "myst-parser",
+    "sphinx",
+    "sphinx-togglebutton",
+    "sphinx-autodoc-typehints",
+]
+test = [
+    "pytest",
+]
+
+[project.urls]
+Homepage = "https://doc.ord.sh/domainlib"
+Documentation = "https://doc.ord.sh/domainlib"
+Repository = "https://git.ord.sh/eqv/domainlib"
+Issues = "https://git.ord.sh/eqv/domainlib/issues"
+
+[tool.setuptools.packages.find]
+include = ["domainlib*"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 79
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
+
+[tool.ruff.lint]
+select = ["ANN", "D", "E", "F", "UP", "B", "SIM", "I", "C4", "PERF"]
+
+[tool.ruff.lint.isort]
+length-sort = true
+order-by-type = false
+force-sort-within-sections = false
+
+[tool.ruff.lint.per-file-ignores]
+"test/**" = ["S101"]
+"**/__init__.py" = ["F401"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.uv.sources]
+torch = { index = "pytorch" }
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "ord"
+url = "https://git.ord.sh/api/packages/eqv/pypi/simple/"
+publish-url = "https://git.ord.sh/api/packages/eqv/pypi"
+explicit = true
