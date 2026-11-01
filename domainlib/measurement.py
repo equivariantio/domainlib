@@ -28,7 +28,7 @@ def collect[Q, R](source: Source[Q, R], requests: Iterable[Q]) -> list[R]:
 
 def summarize(values: Tensor, *, axis: int = 0) -> dict[str, np.ndarray]:
     """Compute observation mean and standard deviation along a given axis."""
-    values = np.asarray(values)
+    values = values.numpy()
     if not values.size or not np.isfinite(values).all():
         raise ValueError("Provide nonempty finite observations")
 

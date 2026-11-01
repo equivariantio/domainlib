@@ -1,4 +1,4 @@
-"""Domain sampling containers."""
+"""Sampled tensor observations."""
 
 from __future__ import annotations
 
@@ -8,22 +8,18 @@ from collections.abc import Mapping
 import torch
 from torch import Tensor
 
-
-@dataclass(frozen=True)
-class EvidenceSpec:
-    value_dim: int
-    coordinate_dim: int
-    parameter_dim: int = 0
+from domainlib.observation import Observation
 
 
 @dataclass
-class SampleBatch:
-    """Simulator content.
+class SampledObservation(Observation):
+    """Base class for observation content drawn from an expert.
 
-    values: [batch, draws, tokens, features]
-    coordinates: [batch, draws, tokens, coordinate_features]
-    valid: [batch, draws, tokens] bool
-    parameters: optional [batch, draws, parameter_features]
+    Class variables:
+        values: [batch, draws, tokens, features]
+        coordinates: [batch, draws, tokens, coordinate_features]
+        valid: [batch, draws, tokens] bool
+        parameters: optional [batch, draws, parameter_features]
     """
 
     values: Tensor
@@ -59,16 +55,16 @@ class SampleBatch:
                 "parameters must have shape [batch, draws, features]."
             )
 
-    def to(self, device: torch.device | str) -> SampleBatch:
-        return SampleBatch(
+    def to(self, device: torch.device | str) -> SampledObservation:
+        return SampledObservation(
             self.values.to(device),
             self.coordinates.to(device),
             self.valid.to(device),
             None if self.parameters is None else self.parameters.to(device),
         )
 
-    def detach(self) -> SampleBatch:
-        return SampleBatch(
+    def detach(self) -> SampledObservation:
+        return SampledObservation(
             self.values.detach(),
             self.coordinates.detach(),
             self.valid.detach(),
@@ -87,7 +83,7 @@ class SampleBatch:
         return result
 
     @classmethod
-    def from_dict(cls, tensors: Mapping[str, Tensor]) -> SampleBatch:
+    def from_dict(cls, tensors: Mapping[str, Tensor]) -> SampledObservation:
         return cls(
             tensors["values"],
             tensors["coordinates"],

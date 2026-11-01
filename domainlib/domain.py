@@ -55,9 +55,9 @@ class SequenceDomain[R](Domain[int, R]):
 
 
 class TupleDomain[T](SequenceDomain[tuple[T, ...]]):
-    """Domain for homogenous tuples of the same type.
+    """Domain for homogeneous tuples of the same type.
 
-    This class header exists primarily as typed alias that aligns with
+    This class header exists primarily as a typed alias that aligns with
     TupleDataset.
     """
 

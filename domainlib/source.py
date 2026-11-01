@@ -17,8 +17,8 @@ class SourceDescription:
 class Source[Q, R](ABC):
     """Produce an observation for a provided request.
 
-    Randomness and mutable source state must be explicit when a consumer needs
-    replay or caching.
+    Note: randomness and mutable source state must be made explicit when a
+    consumer needs replay or caching.
     """
 
     @abstractmethod
@@ -31,9 +31,3 @@ class Sampler[Q, R](Protocol):
 
 class Constraint[Q, R](Protocol):
     def residual(self, request: Q) -> R: ...
-
-
-class Environment(Source[dict, dict]):
-    """Named setting with queryable, domain-native observations."""
-
-    description: SourceDescription

@@ -1,11 +1,12 @@
-"""Bounded records over ordinary sequences or indexed domains."""
+"""Records over sequences or indexed domains."""
 
 from domainlib.domain import Domain, SequenceDomain
 from domainlib.dataset import BatchedDataset
-from domainlib.registry import ClassRegistry
 
 
 class RecordDataset[I](BatchedDataset[int, I, I]):
+    """Shell dataset producing one record per indexed domain resource."""
+
     def __init__(self, records, **kwargs):
         super().__init__(
             records
@@ -33,6 +34,3 @@ class RecordDataset[I](BatchedDataset[int, I, I]):
             if self.post_transform
             else item_data
         )
-
-
-dataset_map = ClassRegistry("domainlib.datasets", BatchedDataset, {})

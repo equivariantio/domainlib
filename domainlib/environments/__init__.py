@@ -1,6 +1,6 @@
-"""Lazy discovery of installed scientific environment plugins."""
+"""Lazy discovery of installed environment plugins."""
 
-from domainlib.source import Environment
 from domainlib.registry import ClassRegistry
+from domainlib.environment import Environment
 
 environment_map = ClassRegistry("domainlib.environments", Environment, {})
