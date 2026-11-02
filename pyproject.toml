@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "domainlib"
-version = "0.2.0"
+version = "0.2.1"
 description = "Minimal framework for ML domain definitions."
 requires-python = ">=3.12"
 authors = []
@@ -90,9 +90,10 @@ explicit = true
 
 [[tool.uv.index]]
 name = "ord"
-url = "https://git.ord.sh/api/packages/eqv/pypi/simple/"
-publish-url = "https://git.ord.sh/api/packages/eqv/pypi"
+url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/simple/"
+publish-url = "https://git.ord.sh/api/packages/eqv-pkg/pypi"
 explicit = true
+authenticate = "always"
 
 [tool.uv.sources]
 torch = { index = "pytorch" }

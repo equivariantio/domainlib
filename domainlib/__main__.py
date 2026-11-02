@@ -6,7 +6,7 @@ from io import BytesIO
 from pathlib import Path
 from dataclasses import asdict
 
-from domainlib.rendering import renderer_map
+from domainlib.renderers import renderer_map
 from domainlib.measurement import collect
 from domainlib.environments import environment_map
 from domainlib.domains.prepared import ArtifactDomain
