@@ -74,14 +74,18 @@ class ArtifactDomain(Domain[int, bytes]):
             raise ValueError("Artifact requires a resource index")
 
         for entry in resources:
-            if (
-                not isinstance(entry, dict)
-                or type(entry.get("size")) is not int
-                or entry["size"] < 0
-                or not isinstance(entry.get("sha256"), str)
-                or len(entry["sha256"]) != 64
-                or any(c not in "0123456789abcdef" for c in entry["sha256"])
-            ):
+            if not isinstance(entry, dict):
+                raise ValueError("Invalid artifact resource metadata")
+
+            size = entry.get("size")
+            digest = entry.get("sha256")
+            valid_size = type(size) is int and size >= 0
+            valid_digest = (
+                isinstance(digest, str)
+                and len(digest) == 64
+                and all(c in "0123456789abcdef" for c in digest)
+            )
+            if not valid_size or not valid_digest:
                 raise ValueError("Invalid artifact resource metadata")
 
         self._manifest = manifest

@@ -11,12 +11,15 @@ def construct_environment(component: dict | None) -> Environment | None:
     if component is None:
         return None
 
-    if (
-        not isinstance(component, dict)
-        or component.keys() - {"name", "kwargs"}
-        or not isinstance(component.get("name"), str)
-        or not isinstance(component.get("kwargs", {}), dict)
-    ):
+    if not isinstance(component, dict) or component.keys() - {
+        "name",
+        "kwargs",
+    }:
         raise ValueError("Environment requires name and optional kwargs")
 
-    return environment_map[component["name"]](**component.get("kwargs", {}))
+    name = component.get("name")
+    kwargs = component.get("kwargs", {})
+    if not isinstance(name, str) or not isinstance(kwargs, dict):
+        raise ValueError("Environment requires name and optional kwargs")
+
+    return environment_map[name](**kwargs)
