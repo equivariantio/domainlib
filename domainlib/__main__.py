@@ -8,7 +8,7 @@ from dataclasses import asdict
 
 from domainlib.renderers import renderer_map
 from domainlib.measurement import collect
-from domainlib.environments import environment_map
+from domainlib.environments import construct_environment
 from domainlib.domains.prepared import ArtifactDomain
 
 
@@ -50,12 +50,9 @@ def main():
             parser.error(
                 "sample takes requests from config, not cached inputs"
             )
-        component = config["environment"]
-        environment = environment_map[component["name"]](
-            **component.get("kwargs", {})
-        )
-
-        observations = collect(environment, config["requests"])
+        environment = construct_environment(config["environment"])
+        source = environment.sources[config.get("source", "observations")]
+        observations = collect(source, config["requests"])
         provenance = {
             "source": asdict(environment.description),
             "config": config,
