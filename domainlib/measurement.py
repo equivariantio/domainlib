@@ -1,12 +1,18 @@
 """Observation transforms and request sampling."""
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
+from collections.abc import Sized, Iterable
 
 import numpy as np
 from torch import Tensor
 
 from domainlib.source import Source
+
+if TYPE_CHECKING:
+    from domainlib.console import ProgressDisplay
 
 
 class Measurement[R, O](ABC):
@@ -17,13 +23,30 @@ class Measurement[R, O](ABC):
         raise NotImplementedError
 
 
-def collect[Q, R](source: Source[Q, R], requests: Iterable[Q]) -> list[R]:
+def collect[Q, R](
+    source: Source[Q, R],
+    requests: Iterable[Q],
+    *,
+    progress: ProgressDisplay | None = None,
+) -> list[R]:
     """Evaluate explicit source requests.
 
     Note that involved sources are responsible for their own reproducibility
     policy, e.g., managing RNGs or internal object state.
     """
-    return [source(request) for request in requests]
+    if progress is None:
+        return [source(request) for request in requests]
+
+    total = len(requests) if isinstance(requests, Sized) else None
+    results = []
+    with progress.phase("Requests", total=total, unit="requests") as task:
+        for index, request in enumerate(requests):
+            progress.detail(task, f"Request {index + 1}")
+            result = source(request)
+            results.append(result)
+            progress.advance(task)
+
+    return results
 
 
 def summarize(values: Tensor, *, axis: int = 0) -> dict[str, np.ndarray]:
