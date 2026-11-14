@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "domainlib"
-version = "0.3.0"
+version = "0.3.1"
 description = "Minimal framework for ML domain definitions."
 requires-python = ">=3.12"
 authors = []
@@ -61,6 +61,7 @@ include = ["domainlib*"]
 [tool.pytest.ini_options]
 testpaths = ["test"]
 addopts = "--import-mode=importlib"
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 79

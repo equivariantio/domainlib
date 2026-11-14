@@ -9,6 +9,8 @@ import hashlib
 import tempfile
 from abc import abstractmethod
 from copy import deepcopy
+from math import isfinite
+from time import sleep, monotonic
 from typing import Any
 from pathlib import Path
 from collections.abc import Mapping, Iterable, Iterator
@@ -85,6 +87,7 @@ class ArtifactDomain(Domain[int, bytes]):
                 and len(digest) == 64
                 and all(c in "0123456789abcdef" for c in digest)
             )
+
             if not valid_size or not valid_digest:
                 raise ValueError("Invalid artifact resource metadata")
 
@@ -135,8 +138,15 @@ class PreparedDomain(ArtifactDomain):
     """
 
     def __init__(
-        self, cache_dir: str | Path, preparation: Mapping[str, Any]
+        self,
+        cache_dir: str | Path,
+        preparation: Mapping[str, Any],
+        *,
+        lock_timeout: float = 300,
     ) -> None:
+        if not isfinite(lock_timeout) or lock_timeout < 0:
+            raise ValueError("lock_timeout must be finite and nonnegative")
+
         recipe = json.loads(_json_bytes(dict(preparation)))
         identity = {
             "producer": f"{type(self).__module__}.{type(self).__qualname__}",
@@ -150,53 +160,7 @@ class PreparedDomain(ArtifactDomain):
 
         self.cache_hit = destination.exists()
         if not self.cache_hit:
-            lock = root / f".{self.key}.lock"
-            try:
-                descriptor = os.open(
-                    lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
-                )
-            except FileExistsError as error:
-                raise RuntimeError(
-                    f"Artifact preparation already locked: {lock}"
-                ) from error
-
-            try:
-                with os.fdopen(descriptor, "w") as stream:
-                    stream.write(str(os.getpid()))
-
-                if not destination.exists():
-                    with tempfile.TemporaryDirectory(
-                        dir=root, prefix=f".{self.key}."
-                    ) as temporary:
-                        staging = Path(temporary)
-                        resources = []
-
-                        for index, content in enumerate(
-                            self.prepare(deepcopy(recipe))
-                        ):
-                            (staging / f"{index:08d}.bin").write_bytes(content)
-                            resources.append(
-                                {
-                                    "size": len(content),
-                                    "sha256": hashlib.sha256(
-                                        content
-                                    ).hexdigest(),
-                                }
-                            )
-
-                        manifest = {
-                            "schema": 1,
-                            **identity,
-                            "resources": resources,
-                        }
-                        (staging / "manifest.json").write_bytes(
-                            _json_bytes(manifest)
-                        )
-                        staging.rename(destination)
-                else:
-                    self.cache_hit = True
-            finally:
-                lock.unlink()
+            self._ensure_prepared(destination, recipe, identity, lock_timeout)
 
         super().__init__(destination)
 
@@ -204,6 +168,63 @@ class PreparedDomain(ArtifactDomain):
             raise ValueError(
                 f"Artifact preparation identity mismatch: {destination}"
             )
+
+    def _ensure_prepared(self, destination, recipe, identity, timeout):
+        lock = destination.parent / f".{self.key}.lock"
+        descriptor = self._acquire(lock, destination, timeout)
+        if descriptor is None:
+            self.cache_hit = True
+            return
+
+        try:
+            with os.fdopen(descriptor, "w") as stream:
+                stream.write(str(os.getpid()))
+
+            if destination.exists():
+                self.cache_hit = True
+            else:
+                self._publish(destination, recipe, identity)
+        finally:
+            lock.unlink()
+
+    @staticmethod
+    def _acquire(lock, destination, timeout):
+        deadline = monotonic() + timeout
+        while True:
+            try:
+                return os.open(
+                    lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
+                )
+            except FileExistsError:
+                if destination.exists():
+                    return None
+
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(
+                        f"Artifact preparation still locked: {lock}"
+                    ) from None
+
+                sleep(min(0.1, remaining))
+
+    def _publish(self, destination, recipe, identity):
+        with tempfile.TemporaryDirectory(
+            dir=destination.parent, prefix=f".{self.key}."
+        ) as temporary:
+            staging = Path(temporary)
+            resources = []
+            for index, content in enumerate(self.prepare(deepcopy(recipe))):
+                (staging / f"{index:08d}.bin").write_bytes(content)
+                resources.append(
+                    {
+                        "size": len(content),
+                        "sha256": hashlib.sha256(content).hexdigest(),
+                    }
+                )
+
+            manifest = {"schema": 1, **identity, "resources": resources}
+            (staging / "manifest.json").write_bytes(_json_bytes(manifest))
+            staging.rename(destination)
 
     @abstractmethod
     def prepare(self, preparation: dict[str, Any]) -> Iterable[bytes]:

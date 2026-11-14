@@ -1,4 +1,7 @@
+import json
 import hashlib
+import multiprocessing
+from time import sleep
 from pathlib import Path
 
 import pytest
@@ -84,3 +87,67 @@ def test_corrupt_cache_is_not_regenerated(tmp_path):
     with pytest.raises(ValueError, match="schema"):
         BytesExample(tmp_path, {"value": "one"})
     assert BytesExample.calls == calls
+
+
+class SharedBytes(PreparedDomain):
+    def prepare(self, preparation):
+        with Path(preparation["counter"]).open("a") as stream:
+            stream.write("prepared\n")
+        sleep(0.2)
+        yield b"shared"
+
+
+def prepare_shared(root, barrier, connection):
+    barrier.wait(timeout=30)
+    artifact = SharedBytes(
+        root,
+        {"counter": str(Path(root) / "counter")},
+        lock_timeout=5,
+    )
+    connection.send((artifact.digest, artifact[0]))
+    connection.close()
+
+
+def test_concurrent_consumers_share_one_preparation(tmp_path):
+    context = multiprocessing.get_context("spawn")
+    barrier = context.Barrier(2)
+    readers, processes = [], []
+    try:
+        for _ in range(2):
+            reader, writer = context.Pipe(duplex=False)
+            process = context.Process(
+                target=prepare_shared,
+                args=(tmp_path, barrier, writer),
+            )
+            process.start()
+            writer.close()
+            readers.append(reader)
+            processes.append(process)
+        assert all(reader.poll(30) for reader in readers)
+        assert readers[0].recv() == readers[1].recv()
+        assert (tmp_path / "counter").read_text() == "prepared\n"
+    finally:
+        for process in processes:
+            process.join(timeout=5)
+            if process.is_alive():
+                process.terminate()
+                process.join()
+        for reader in readers:
+            reader.close()
+
+
+def test_preparation_timeout_preserves_another_producers_lock(tmp_path):
+    preparation = {"value": "blocked"}
+    identity = {
+        "producer": f"{BytesExample.__module__}.{BytesExample.__qualname__}",
+        "preparation": preparation,
+    }
+    encoded = json.dumps(
+        identity, sort_keys=True, separators=(",", ":")
+    ).encode()
+    key = hashlib.sha256(encoded).hexdigest()
+    lock = tmp_path / f".{key}.lock"
+    lock.write_text("other producer")
+    with pytest.raises(TimeoutError):
+        BytesExample(tmp_path, preparation, lock_timeout=0.01)
+    assert lock.read_text() == "other producer"

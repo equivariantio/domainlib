@@ -1,7 +1,7 @@
-"""Shared queue selection and terminal formatting."""
+"""Queue selection and terminal formatting."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from rich.rule import Rule
 from rich.text import Text
@@ -10,8 +10,13 @@ from rich.console import Group, Console
 from rich.constrain import Constrain
 
 
-def preview_rows(rows: Sequence[tuple[str, str]], size: int):
-    """Center active items and borrow spare slots from either side."""
+def preview_rows(
+    rows: Sequence[tuple[str, str]],
+    size: int,
+    *,
+    completed_order: Mapping[str, tuple[float, float]] | None = None,
+):
+    """Create preview layout, centering active items."""
     active, completed, queued = [], [], []
     for row in rows:
         if row[1] == "running":
@@ -21,6 +26,10 @@ def preview_rows(rows: Sequence[tuple[str, str]], size: int):
         else:
             completed.append(row)
 
+    if completed_order is not None:
+        completed.sort(key=lambda row: completed_order.get(row[0], (0.0, 0.0)))
+
+    active = active[:size]
     room = max(0, size - len(active))
     above = min(len(completed), room // 2)
     below = min(len(queued), room - above)
@@ -52,6 +61,7 @@ def dots(states: Sequence[str], width: int, active_style: str) -> Text:
     styles = {
         "done": "green",
         "failed": "red",
+        "interrupted": "red",
         "queued": "dim",
         "running": active_style,
     }
@@ -65,21 +75,46 @@ def dots(states: Sequence[str], width: int, active_style: str) -> Text:
     return result
 
 
-def queue_block(console: Console, table: Table, rows, visible, noun: str):
-    """Positon completed items above and pending items below status queues."""
+def queue_block(
+    console: Console,
+    table: Table,
+    rows,
+    visible,
+    noun: str,
+    *,
+    heading: Text | None = None,
+) -> Group:
+    """Lay out completed and pending items around a queue table."""
+    visible = set(visible)
     hidden = Counter(status for name, status in rows if name not in visible)
-    completed = hidden["done"] + hidden["failed"]
-    heading = table.columns[0].header
-    table.show_header = False
-    width = console.measure(table).maximum
+    completed = hidden["done"] + hidden["failed"] + hidden["interrupted"]
+    pending = hidden["queued"]
+    active = hidden["running"]
+    above = f"{completed} completed {noun}" if completed else ""
+    below = f"{pending} pending {noun}" if pending else ""
+    middle = f"{active} other active {noun}" if active else ""
 
-    parts = [Text(f" {heading}", style="bold")]
-    if completed:
-        parts.append(queue_notice(f"{completed} completed {noun}", width))
+    if heading is None:
+        heading = Text(f" {table.columns[0].header}", style="bold")
+        table.show_header = False
+
+    if above or middle or below:
+        # leave room for a space and a rule character on either side
+        notice_width = max(len(above), len(middle), len(below)) + 4
+        notice_width = min(console.width, notice_width)
+        table.min_width = max(table.min_width or 0, notice_width)
+
+    width = console.measure(table).maximum
+    parts = [Constrain(heading, width=width)]
+
+    if above:
+        parts.append(queue_notice(above, width))
+    if middle:
+        parts.append(queue_notice(middle, width))
 
     parts.append(table)
-    if hidden["queued"]:
-        parts.append(queue_notice(f"{hidden['queued']} pending {noun}", width))
+    if below:
+        parts.append(queue_notice(below, width))
 
     return Group(*parts)
 
