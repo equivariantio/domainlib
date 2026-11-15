@@ -6,27 +6,18 @@ from io import BytesIO
 from pathlib import Path
 from dataclasses import asdict
 
-
-def serializable(value):
-    if isinstance(value, dict):
-        return {str(k): serializable(v) for k, v in value.items()}
-    if isinstance(value, (tuple, list)):
-        return [serializable(v) for v in value]
-    if hasattr(value, "detach"):
-        return value.detach().cpu().tolist()
-    if hasattr(value, "tolist"):
-        return serializable(value.tolist())
-    if hasattr(value, "isoformat"):
-        return value.isoformat()
-    return value
+from domainlib.utils.config import serializable
+from domainlib.console.preview import write_preview, add_preview_arguments
 
 
 def create_parser():
     """Describe observation acquisition and live-output options."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["sample", "render"])
+    parser.add_argument("command", choices=["sample", "render", "preview"])
     parser.add_argument("--config", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument(
+        "--output", type=Path, help="Output directory for sample/render"
+    )
 
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--observations", type=Path)
@@ -36,9 +27,10 @@ def create_parser():
         choices=("auto", "live", "inline", "plain"),
         default="auto",
     )
-    parser.add_argument("--width", type=int)
+    add_preview_arguments(parser)
     parser.add_argument("--preview", type=int, default=7)
     parser.add_argument("--quiet", action="store_true")
+
     return parser
 
 
@@ -59,8 +51,10 @@ def sample_observations(config, progress):
 
         environment = construct_environment(config["environment"])
         source = environment.sources[config.get("source", "observations")]
+
     observations = collect(source, config["requests"], progress=progress)
     provenance = {"source": asdict(environment.description), "config": config}
+
     return observations, provenance
 
 
@@ -86,10 +80,12 @@ def load_observations(args, progress):
             )
             observations.append(value)
             progress.advance(task)
+
     provenance = {
         "artifact": str(args.artifact.resolve()),
         "digest": domain.digest,
     }
+
     return observations, provenance
 
 
@@ -101,6 +97,7 @@ def write_observations(observations, provenance, output, progress):
         )
         path = output / "observations.json"
         path.write_text(json.dumps(payload, indent=2))
+
     return payload["observations"]
 
 
@@ -109,6 +106,7 @@ def render_observations(observations, config, output, progress):
     renderer = config.get("renderer")
     if not renderer:
         return
+
     with progress.phase("Rendering figures"):
         from domainlib.renderers import renderer_map
 
@@ -122,7 +120,25 @@ def main():
 
     parser = create_parser()
     args = parser.parse_args()
+    if args.command != "preview" and args.output is None:
+        parser.error("sample and render require --output")
+
     config = read_config(args.config)
+    if args.command == "preview":
+        from domainlib.preview import preview, print_preview
+
+        summary = preview(config)
+        summary["config_file"] = str(args.config.resolve())
+        write_preview(
+            summary,
+            print_preview,
+            output_format=args.format,
+            details=args.details,
+            width=args.width,
+        )
+
+        return
+
     if args.command == "sample":
         if args.observations or args.artifact:
             parser.error(
@@ -144,6 +160,7 @@ def main():
             observations, provenance = sample_observations(config, display)
         else:
             observations, provenance = load_observations(args, display)
+
         observations = write_observations(
             observations, provenance, args.output, display
         )
