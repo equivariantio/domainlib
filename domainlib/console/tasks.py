@@ -13,6 +13,7 @@ from rich.console import Group, Console
 from domainlib.console.view import ConsoleView
 from domainlib.console.layout import dots, timer, queue_block, preview_rows
 from domainlib.console.session import ConsoleSession
+from domainlib.console.messages import OutputLine
 
 
 @dataclass
@@ -249,7 +250,7 @@ class ProgressDisplay:
         self._stop(task, "failed" if failed else "done")
         self.session.publish(force=True)
 
-    def message(self, text: str) -> None:
+    def message(self, text: str | OutputLine) -> None:
         self.session.message(text)
 
     @contextmanager

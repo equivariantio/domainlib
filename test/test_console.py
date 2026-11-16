@@ -9,6 +9,11 @@ from rich.console import Console
 from domainlib.console import ProgressDisplay
 from domainlib.console.tasks import TaskView
 from domainlib.console.streams import MessageStream, forward_output
+from domainlib.console.messages import (
+    OutputLine,
+    OutputBuffer,
+    MAX_LINE_LENGTH,
+)
 from domainlib.console.transport import Mailbox
 
 
@@ -91,7 +96,11 @@ def test_python_output_and_existing_log_handlers_are_restored():
     finally:
         logger.removeHandler(handler)
         logger.propagate = propagate
-    assert messages == ["ordinary output", "logged output"]
+    assert [line.text for line in messages] == [
+        "ordinary output",
+        "logged output",
+    ]
+    assert all(line.complete for line in messages)
 
 
 def test_partial_output_flush_does_not_duplicate_lines():
@@ -101,4 +110,132 @@ def test_partial_output_flush_does_not_duplicate_lines():
     stream.write("tial\nlast")
     stream.flush()
     stream.flush()
-    assert messages == ["partial", "last"]
+    assert [line.text for line in messages] == ["partial", "last"]
+    assert not messages[-1].complete
+
+
+def test_output_tail_bounds_multiline_messages_and_visible_width():
+    output = OutputBuffer(limit=2)
+    output.append("old\nwarning\n" + "x" * 100)
+    assert [line.text for line in output.lines] == ["warning", "x" * 100]
+    stream = StringIO()
+    Console(file=stream, width=20, force_terminal=False).print(output.render())
+    assert "old" not in stream.getvalue()
+    assert "warning" in stream.getvalue()
+    assert (
+        len(stream.getvalue().splitlines()) == 4
+    )  # heading, two rows, spacer
+    assert all(len(line) <= 20 for line in stream.getvalue().splitlines())
+
+
+def test_carriage_returns_update_each_interleaved_stream_independently():
+    output = OutputBuffer(limit=3)
+    first = MessageStream(StringIO(), output.append)
+    second = MessageStream(StringIO(), output.append)
+    first.write("\rfirst 10%")
+    first.flush()
+    second.write("\rsecond 20%")
+    second.flush()
+    output.append("warning")
+    first.write("\rfirst 90%")
+    first.flush()
+    assert [line.text for line in output.lines] == [
+        "first 90%",
+        "second 20%",
+        "warning",
+    ]
+    first.write("\rfirst 100%\r")
+    first.write(
+        "\n"
+    )  # CRLF commits the existing content rather than erasing it
+    first.finish()
+    assert output.lines[0].text == "first 100%"
+    assert output.lines[0].complete
+    first.write("next line\n")
+    assert [line.text for line in output.lines] == [
+        "second 20%",
+        "warning",
+        "next line",
+    ]
+
+
+def test_partial_flush_then_newline_commits_one_row():
+    output = OutputBuffer()
+    stream = MessageStream(StringIO(), output.append)
+    stream.write("partial")
+    stream.flush()
+    stream.write(" line\n")
+    stream.finish()
+    assert len(output.lines) == 1
+    assert output.lines[0].text == "partial line"
+    assert output.lines[0].complete
+    stream.write("x" * (MAX_LINE_LENGTH + 1))
+    assert len(stream.buffer) == MAX_LINE_LENGTH
+
+
+def test_mailbox_coalesces_replaceable_output_without_losing_other_sources():
+    import pickle
+
+    mailbox = Mailbox()
+    mailbox.message(OutputLine("10%", "first", False))
+    mailbox.message(OutputLine("20%", "second", False))
+    for i in range(200):
+        mailbox.message(OutputLine(f"{i}%", "first", False))
+    mailbox.message(OutputLine("done", "first"))
+    packet = pickle.loads(pickle.dumps(mailbox.receive()))
+    assert packet["messages"] == [
+        OutputLine("done", "first"),
+        OutputLine("20%", "second", False),
+    ]
+
+
+def test_inline_output_is_bounded_and_streams_restore_after_failure():
+    import sys
+
+    console = Console(file=StringIO(), width=60, force_terminal=True)
+    progress = ProgressDisplay(console=console, mode="inline", preview=2)
+    original = sys.stdout, sys.stderr
+    with pytest.raises(ValueError, match="failure"), progress:
+        for text in ("first", "second", "last"):
+            print(text)
+        assert [row.text for row in progress.session.messages.lines] == [
+            "second",
+            "last",
+        ]
+        with forward_output(progress.message):
+            print("nested output")
+        raise ValueError("failure")
+    assert (sys.stdout, sys.stderr) == original
+    assert not progress.session.active
+
+
+def test_plain_output_keeps_streaming_behavior():
+    import sys
+
+    stream = StringIO()
+    progress = ProgressDisplay(
+        console=Console(file=stream), mode="plain", preview=1
+    )
+    original = sys.stdout, sys.stderr
+    with progress:
+        assert (sys.stdout, sys.stderr) == original
+        progress.message("first")
+        progress.message("second")
+    assert "first" in stream.getvalue() and "second" in stream.getvalue()
+
+
+def test_inline_live_frames_do_not_feed_back_into_output(monkeypatch):
+    import sys
+
+    terminal = StringIO()
+    monkeypatch.setattr(sys, "stdout", terminal)
+    console = Console(width=60, force_terminal=True)
+    with ProgressDisplay(
+        console=console, mode="inline", preview=2
+    ) as progress:
+        print("external line", flush=True)
+        progress.session.live.refresh()
+        assert [row.text for row in progress.session.messages.lines] == [
+            "external line"
+        ]
+    assert sys.stdout is terminal

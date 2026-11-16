@@ -7,9 +7,11 @@ from contextlib import ExitStack
 
 from rich.live import Live
 from rich.text import Text
+from rich.console import Group
 
 from domainlib.console.view import ConsoleView
 from domainlib.console.streams import forward_output
+from domainlib.console.messages import OutputLine, OutputBuffer
 from domainlib.console.transport import ProcessDisplay
 
 
@@ -42,6 +44,7 @@ class ConsoleSession:
         self.resources = None
         self.active = False
         self.next_publish = 0.0
+        self.messages = OutputBuffer(getattr(view, "preview", 7))
 
     def __enter__(self):
         self.start()
@@ -59,6 +62,7 @@ class ConsoleSession:
         if self.active:
             raise RuntimeError("Console session is already active")
 
+        self.messages = OutputBuffer(getattr(self.view, "preview", 7))
         if self.interactive:
             if self.isolated:
                 self._start_process()
@@ -87,12 +91,20 @@ class ConsoleSession:
     def _start_inline(self) -> None:
         self.live = Live(
             console=self.view.console,
-            get_renderable=self.view.render,
+            get_renderable=self.render,
+            redirect_stdout=False,
+            redirect_stderr=False,
             refresh_per_second=self.refresh_per_second,
             vertical_overflow="ellipsis",
             transient=True,
         )
         self.live.start()
+        self.resources = ExitStack()
+        self.resources.enter_context(forward_output(self.message))
+
+    def render(self) -> Group:
+        """Render external output above the primary console view."""
+        return Group(self.messages.render(), self.view.render())
 
     def publish(self, *, force: bool = False) -> None:
         if not self.active or self.process is None:
@@ -105,14 +117,17 @@ class ConsoleSession:
         self.next_publish = now + 1 / self.refresh_per_second
         self.process.publish(self.view.snapshot())
 
-    def message(self, text: str) -> None:
+    def message(self, text: str | OutputLine) -> None:
         if not self.enabled:
             return
 
         if self.process is not None:
             self.process.message(text)
+        elif self.live is not None:
+            self.messages.append(text)
         else:
-            self.view.console.print(Text(text))
+            content = text.text if isinstance(text, OutputLine) else text
+            self.view.console.print(Text(content))
 
     def close(self, *, interrupted: bool = False) -> None:
         if not self.active:
@@ -129,6 +144,7 @@ class ConsoleSession:
 
         if self.live is not None:
             self.live.stop()
+            self.view.console.print(self.messages.render())
             self.live = None
 
         if self.enabled:

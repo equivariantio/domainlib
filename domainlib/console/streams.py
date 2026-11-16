@@ -1,7 +1,10 @@
 """Forward Python output through the process that owns the live region."""
 
+import re
 import sys
 import logging
+from uuid import uuid4
+from typing import TextIO
 from threading import RLock
 from contextlib import (
     ExitStack,
@@ -9,31 +12,65 @@ from contextlib import (
     redirect_stderr,
     redirect_stdout,
 )
+from collections.abc import Callable
+
+from domainlib.console.messages import OutputLine, MAX_LINE_LENGTH
 
 
 class MessageStream:
-    """Buffer partial lines."""
+    """Buffer console lines."""
 
-    def __init__(self, stream, send):
+    def __init__(
+        self, stream: TextIO, send: Callable[[str | OutputLine], None]
+    ) -> None:
         self.stream = stream
         self.send = send
         self.buffer = ""
         self.lock = RLock()
+        self.source = uuid4().hex
+        self.carriage = False
+        self.dirty = False
+        self.shown = False
+
+    @property
+    def rich_proxied_file(self) -> TextIO:
+        """Allow Rich to proxy live external frames to the terminal."""
+        return getattr(self.stream, "rich_proxied_file", self.stream)
 
     def write(self, text: str) -> int:
         with self.lock:
-            text_lines = (self.buffer + text.replace("\r", "\n")).split("\n")
-            self.buffer = text_lines.pop()
-            for line in text_lines:
-                self.send(line)
+            for part in re.split(r"([\r\n])", text):
+                if part == "\r":
+                    self.carriage = True
+                elif part == "\n":
+                    self._emit(complete=True)
+                    self.buffer, self.carriage = "", False
+                elif part:
+                    if self.carriage:
+                        self.buffer, self.carriage = "", False
+                    self.buffer = (self.buffer + part)[-MAX_LINE_LENGTH:]
+                    self.dirty = True
 
         return len(text)
 
+    def _emit(self, *, complete: bool) -> None:
+        self.send(OutputLine(self.buffer, self.source, complete))
+        self.dirty = False
+        self.shown = not complete
+
     def flush(self) -> None:
         with self.lock:
-            if self.buffer:
-                self.send(self.buffer)
-                self.buffer = ""
+            if self.dirty:
+                self._emit(complete=False)
+
+    def finish(self) -> None:
+        """Finalize any partial lines when output forwarding stops."""
+        with self.lock:
+            if self.buffer or self.shown:
+                self._emit(complete=True)
+
+            self.buffer = ""
+            self.carriage = False
 
     def __getattr__(self, name):
         return getattr(self.stream, name)
@@ -50,7 +87,7 @@ def _handlers():
 
 
 @contextmanager
-def forward_output(send):
+def forward_output(send: Callable[[str | OutputLine], None]):
     """Use standard streams and existing logging handlers for a session."""
     with ExitStack() as resources:
         replacements = {}
@@ -60,7 +97,7 @@ def forward_output(send):
             replacements[id(original)] = replacement
             redirect = redirect_stdout if name == "stdout" else redirect_stderr
             resources.enter_context(redirect(replacement))
-            resources.callback(replacement.flush)
+            resources.callback(replacement.finish)
 
         for handler in _handlers():
             stream = getattr(handler, "stream", None)

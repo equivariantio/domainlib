@@ -10,9 +10,9 @@ from threading import Thread
 from contextlib import suppress, redirect_stdout
 
 from rich.live import Live
-from rich.text import Text
-from rich.console import Console
+from rich.console import Group, Console
 
+from domainlib.console.messages import OutputBuffer
 from domainlib.console.protocol import send, receive
 from domainlib.console.transport import Mailbox
 
@@ -26,11 +26,12 @@ class ViewWorker:
         self.view = view
         self.interval = 1 / refresh_per_second
         self.interrupted = False
+        self.messages = OutputBuffer(getattr(view, "preview", 7))
 
     def run(self) -> None:
         live = Live(
             console=self.view.console,
-            get_renderable=self.view.render,
+            get_renderable=self.render,
             auto_refresh=False,
             transient=True,
             vertical_overflow="ellipsis",
@@ -42,8 +43,13 @@ class ViewWorker:
             send(self.output, {"status": "ready"})
             self._frames(live)
 
+        self.view.console.print(self.messages.render())
         self.view.report(self.interrupted)
         send(self.output, {"status": "closed"})
+
+    def render(self) -> Group:
+        """Render a bounded output layout for inline sessions."""
+        return Group(self.messages.render(), self.view.render())
 
     def _read(self) -> None:
         try:
@@ -73,7 +79,7 @@ class ViewWorker:
             self.view.restore(state)
 
         for message in packet["messages"]:
-            self.view.console.print(Text.from_ansi(message))
+            self.messages.append(message)
 
         self.interrupted = packet["interrupted"]
         return packet["close"]

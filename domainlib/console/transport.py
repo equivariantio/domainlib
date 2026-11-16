@@ -7,6 +7,7 @@ from queue import Empty, Queue
 from threading import Thread, Condition
 from collections import deque
 
+from domainlib.console.messages import OutputLine
 from domainlib.console.protocol import send, receive
 
 
@@ -26,20 +27,34 @@ class Mailbox:
             self.state = state
             self.condition.notify()
 
-    def message(self, text: str) -> None:
+    def message(self, text: str | OutputLine) -> None:
         with self.condition:
             self._append(text)
             self.condition.notify()
 
-    def _append(self, text: str) -> None:
+    def _append(self, text: str | OutputLine) -> None:
+        if isinstance(text, OutputLine) and text.source:
+            for index in range(len(self.messages) - 1, -1, -1):
+                previous = self.messages[index]
+                if (
+                    isinstance(previous, OutputLine)
+                    and previous.source == text.source
+                ):
+                    if not previous.complete:
+                        self.messages[index] = text
+                        return
+                    break
+
         if len(self.messages) == self.messages.maxlen:
             self.omitted += 1
+
         self.messages.append(text)
 
     def close(self, state, interrupted: bool) -> None:
         with self.condition:
             if state is not None:
                 self.state = state
+
             self.closing = True
             self.interrupted = interrupted
             self.condition.notify()
@@ -124,7 +139,7 @@ class ProcessDisplay:
     def publish(self, state) -> None:
         self.mailbox.update(state)
 
-    def message(self, text: str) -> None:
+    def message(self, text: str | OutputLine) -> None:
         self.mailbox.message(text)
 
     def _send(self) -> None:
