@@ -72,6 +72,24 @@ def test_task_snapshots_are_independent_and_keep_progress():
     assert restored.tasks[task].elapsed is not None
 
 
+@pytest.mark.parametrize(
+    "total, expected", [(None, 1), (0, 0), (1, 1), (53, 53)]
+)
+def test_task_dots_represent_individual_items_and_wrap(total, expected):
+    console = Console(file=StringIO(), width=90)
+    display = ProgressDisplay(console=console, enabled=False)
+    with display, display.phase("Loading", total=total) as name:
+        bar = display.view._bar(display.view.tasks[name], 8)
+        assert bar.plain.count(".") == expected
+        assert all(len(line) <= 8 for line in bar.plain.splitlines())
+        if total:
+            display.advance(name)
+            bar = display.view._bar(display.view.tasks[name], 8)
+            assert bar.plain.count(".") == expected
+            assert bar.get_style_at_offset(console, 0).color.name == "green"
+            assert display.view.tasks[name].completed == 1
+
+
 def test_phase_failure_is_reported_and_propagated():
     display = ProgressDisplay(enabled=False)
     with pytest.raises(ValueError, match="source failure"), display:

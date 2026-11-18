@@ -75,13 +75,12 @@ class TaskView(ConsoleView):
         return "bold" if self.frame % (2 * half) >= half else "dim"
 
     def _bar(self, task, width):
-        if not task.total:
+        if task.total is None:
             return dots([task.status], width, self._style())
 
-        cells = min(width, task.total)
-        filled = min(cells, int(cells * task.completed / task.total))
-        states = ["done"] * filled + ["queued"] * (cells - filled)
-        if task.status in {"running", "failed"} and filled < cells:
+        filled = min(task.total, task.completed)
+        states = ["done"] * filled + ["queued"] * (task.total - filled)
+        if task.status in {"running", "failed"} and filled < task.total:
             states[filled] = task.status
 
         return dots(states, width, self._style())
