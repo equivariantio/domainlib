@@ -224,6 +224,29 @@ def test_plain_output_keeps_streaming_behavior():
     assert "first" in stream.getvalue() and "second" in stream.getvalue()
 
 
+@pytest.mark.parametrize("enabled", [False, True])
+def test_plain_progress_announces_active_phases(enabled):
+    stream = StringIO()
+    progress = ProgressDisplay(
+        title="Post-processing",
+        console=Console(file=stream, width=90),
+        mode="plain",
+        enabled=enabled,
+    )
+    with progress:
+        with progress.phase("Loading results", total=2, unit="runs") as task:
+            if enabled:
+                assert "Post-processing: Loading results" in stream.getvalue()
+                assert "completed" not in stream.getvalue()
+            progress.advance(task, 2)
+
+    if enabled:
+        assert "Post-processing completed" in stream.getvalue()
+        assert "2 / 2 runs" in stream.getvalue()
+    else:
+        assert stream.getvalue() == ""
+
+
 def test_inline_live_frames_do_not_feed_back_into_output(monkeypatch):
     import sys
 

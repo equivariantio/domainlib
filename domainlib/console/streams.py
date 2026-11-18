@@ -21,7 +21,11 @@ class MessageStream:
     """Buffer console lines."""
 
     def __init__(
-        self, stream: TextIO, send: Callable[[str | OutputLine], None]
+        self,
+        stream: TextIO,
+        send: Callable[[str | OutputLine], None],
+        *,
+        tee: bool = False,
     ) -> None:
         self.stream = stream
         self.send = send
@@ -31,6 +35,7 @@ class MessageStream:
         self.carriage = False
         self.dirty = False
         self.shown = False
+        self.tee = tee
 
     @property
     def rich_proxied_file(self) -> TextIO:
@@ -39,6 +44,9 @@ class MessageStream:
 
     def write(self, text: str) -> int:
         with self.lock:
+            if self.tee:
+                self.stream.write(text)
+
             for part in re.split(r"([\r\n])", text):
                 if part == "\r":
                     self.carriage = True
@@ -60,6 +68,8 @@ class MessageStream:
 
     def flush(self) -> None:
         with self.lock:
+            if self.tee:
+                self.stream.flush()
             if self.dirty:
                 self._emit(complete=False)
 
@@ -87,13 +97,15 @@ def _handlers():
 
 
 @contextmanager
-def forward_output(send: Callable[[str | OutputLine], None]):
+def forward_output(
+    send: Callable[[str | OutputLine], None], *, tee: bool = False
+):
     """Use standard streams and existing logging handlers for a session."""
     with ExitStack() as resources:
         replacements = {}
         for name in ("stdout", "stderr"):
             original = getattr(sys, name)
-            replacement = MessageStream(original, send)
+            replacement = MessageStream(original, send, tee=tee)
             replacements[id(original)] = replacement
             redirect = redirect_stdout if name == "stdout" else redirect_stderr
             resources.enter_context(redirect(replacement))

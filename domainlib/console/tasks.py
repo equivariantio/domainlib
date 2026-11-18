@@ -227,6 +227,8 @@ class ProgressDisplay:
         task = self.view.tasks[name]
         task.status, task.started = "running", monotonic()
         self.session.publish(force=True)
+        if not self.session.interactive:
+            self.session.message(f"{self.view.title}: {task.label}")
 
     def detail(self, name: str, text: str) -> None:
         self.view.tasks[name].detail = text

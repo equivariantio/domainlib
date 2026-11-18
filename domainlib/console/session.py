@@ -4,6 +4,7 @@ import warnings
 from math import isfinite
 from time import monotonic
 from contextlib import ExitStack
+from collections.abc import Callable
 
 from rich.live import Live
 from rich.text import Text
@@ -27,6 +28,7 @@ class ConsoleSession:
         isolated: bool = True,
         width: int | None = None,
         refresh_per_second: float = 10,
+        message_sink: Callable[[str | OutputLine], None] | None = None,
     ) -> None:
         if mode not in {"auto", "live", "inline", "plain"}:
             raise ValueError("display must be auto, live, inline, or plain")
@@ -45,6 +47,7 @@ class ConsoleSession:
         self.active = False
         self.next_publish = 0.0
         self.messages = OutputBuffer(getattr(view, "preview", 7))
+        self.message_sink = message_sink
 
     def __enter__(self):
         self.start()
@@ -118,6 +121,8 @@ class ConsoleSession:
         self.process.publish(self.view.snapshot())
 
     def message(self, text: str | OutputLine) -> None:
+        if self.message_sink is not None:
+            self.message_sink(text)
         if not self.enabled:
             return
 
