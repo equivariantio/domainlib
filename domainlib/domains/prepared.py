@@ -169,7 +169,13 @@ class PreparedDomain(ArtifactDomain):
                 f"Artifact preparation identity mismatch: {destination}"
             )
 
-    def _ensure_prepared(self, destination, recipe, identity, timeout):
+    def _ensure_prepared(
+        self,
+        destination: Path,
+        recipe: dict[str, Any],
+        identity: dict[str, Any],
+        timeout: float,
+    ) -> None:
         lock = destination.parent / f".{self.key}.lock"
         descriptor = self._acquire(lock, destination, timeout)
         if descriptor is None:
@@ -188,7 +194,7 @@ class PreparedDomain(ArtifactDomain):
             lock.unlink()
 
     @staticmethod
-    def _acquire(lock, destination, timeout):
+    def _acquire(lock: Path, destination: Path, timeout: float) -> int | None:
         deadline = monotonic() + timeout
         while True:
             try:
@@ -207,20 +213,25 @@ class PreparedDomain(ArtifactDomain):
 
                 sleep(min(0.1, remaining))
 
-    def _publish(self, destination, recipe, identity):
+    def _publish(
+        self,
+        destination: Path,
+        recipe: dict[str, Any],
+        identity: dict[str, Any],
+    ) -> None:
         with tempfile.TemporaryDirectory(
             dir=destination.parent, prefix=f".{self.key}."
         ) as temporary:
             staging = Path(temporary)
             resources = []
-            for index, content in enumerate(self.prepare(deepcopy(recipe))):
+            contents = self.prepare(deepcopy(recipe))
+            for index, content in enumerate(contents):
                 (staging / f"{index:08d}.bin").write_bytes(content)
-                resources.append(
-                    {
-                        "size": len(content),
-                        "sha256": hashlib.sha256(content).hexdigest(),
-                    }
-                )
+                entry = {
+                    "size": len(content),
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                }
+                resources.append(entry)
 
             manifest = {"schema": 1, **identity, "resources": resources}
             (staging / "manifest.json").write_bytes(_json_bytes(manifest))

@@ -1,7 +1,7 @@
 """Generic task progress for sampling, preparation, and artifact generation."""
 
 from time import monotonic
-from typing import Any
+from typing import Any, Self
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from collections.abc import Iterator
@@ -46,7 +46,7 @@ class TaskView(ConsoleView):
         self.console = console or Console()
         self.title, self.preview = title, preview
         self.refresh_per_second = refresh_per_second
-        self.tasks = {}
+        self.tasks: dict[str, ProgressTask] = {}
         self.started = monotonic()
         self.elapsed = None
         self.frame = 0
@@ -70,11 +70,11 @@ class TaskView(ConsoleView):
         self.tasks = {task.name: task for task in tasks}
         self.started, self.elapsed = state["started"], state["elapsed"]
 
-    def _style(self):
+    def _style(self) -> str:
         half = max(1, round(self.refresh_per_second * 0.6))
         return "bold" if self.frame % (2 * half) >= half else "dim"
 
-    def _bar(self, task, width):
+    def _bar(self, task: ProgressTask, width: int) -> Text:
         if task.total is None:
             return dots([task.status], width, self._style())
 
@@ -85,7 +85,7 @@ class TaskView(ConsoleView):
 
         return dots(states, width, self._style())
 
-    def _counter(self, task):
+    def _counter(self, task: ProgressTask) -> str:
         if task.total is None and not task.completed:
             return task.status
 
@@ -95,7 +95,7 @@ class TaskView(ConsoleView):
 
         return f"{count} {task.unit}"
 
-    def _label(self, task):
+    def _label(self, task: ProgressTask) -> str:
         depth, parent = 0, task.parent
         while parent is not None:
             depth += 1
@@ -103,7 +103,9 @@ class TaskView(ConsoleView):
 
         return "  " * depth + task.label
 
-    def _add_row(self, table, task, bar_width, final):
+    def _add_row(
+        self, table: Table, task: ProgressTask, bar_width: int, final: bool
+    ) -> None:
         elapsed = task.elapsed
         if task.started is not None:
             elapsed = monotonic() - task.started
@@ -121,7 +123,7 @@ class TaskView(ConsoleView):
             style=style,
         )
 
-    def _table(self, *, final=False):
+    def _table(self, *, final: bool = False) -> Group:
         rows = [(name, task.status) for name, task in self.tasks.items()]
         selected = rows if final else preview_rows(rows, self.preview)
         width = self.console.width
@@ -189,14 +191,14 @@ class ProgressDisplay:
             refresh_per_second=refresh_per_second,
         )
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         self.view.started = monotonic()
         self.view.elapsed = None
         self.view.frame = 0
         self.session.start()
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> None:
         self.view.elapsed = monotonic() - self.view.started
         for task in self.view.tasks.values():
             if task.status == "running":
@@ -240,7 +242,7 @@ class ProgressDisplay:
         self.view.tasks[name].completed += amount
         self.session.publish()
 
-    def _stop(self, task, status):
+    def _stop(self, task: ProgressTask, status: str) -> None:
         if task.started is not None:
             task.elapsed = monotonic() - task.started
             task.started = None

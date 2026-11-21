@@ -4,7 +4,7 @@ import re
 import sys
 import logging
 from uuid import uuid4
-from typing import TextIO
+from typing import Any, TextIO
 from threading import RLock
 from contextlib import (
     ExitStack,
@@ -12,7 +12,7 @@ from contextlib import (
     redirect_stderr,
     redirect_stdout,
 )
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from domainlib.console.messages import OutputLine, MAX_LINE_LENGTH
 
@@ -56,6 +56,7 @@ class MessageStream:
                 elif part:
                     if self.carriage:
                         self.buffer, self.carriage = "", False
+
                     self.buffer = (self.buffer + part)[-MAX_LINE_LENGTH:]
                     self.dirty = True
 
@@ -82,24 +83,28 @@ class MessageStream:
             self.buffer = ""
             self.carriage = False
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         return getattr(self.stream, name)
 
 
-def _handlers():
+def _handlers() -> set[logging.Handler]:
     loggers = [logging.getLogger()]
     registered = list(logging.Logger.manager.loggerDict.values())
     loggers.extend(
         item for item in registered if isinstance(item, logging.Logger)
     )
 
-    return {handler for logger in loggers for handler in logger.handlers}
+    handlers = set()
+    for logger in loggers:
+        handlers.update(logger.handlers)
+
+    return handlers
 
 
 @contextmanager
 def forward_output(
     send: Callable[[str | OutputLine], None], *, tee: bool = False
-):
+) -> Iterator[None]:
     """Use standard streams and existing logging handlers for a session."""
     with ExitStack() as resources:
         replacements = {}

@@ -5,7 +5,7 @@ from typing import Any
 from collections.abc import Mapping, Iterable
 
 
-def serializable(value):
+def serializable(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): serializable(v) for k, v in value.items()}
     if isinstance(value, (tuple, list)):

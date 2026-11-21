@@ -11,6 +11,7 @@ from rich.table import Table
 from rich.console import Console
 
 from domainlib.source import SourceDescription
+from domainlib.renderers import renderer_map
 from domainlib.utils.config import field_values, serializable
 from domainlib.console.preview import print_paths, print_section
 
@@ -41,7 +42,6 @@ def _component(
 
 def preview(config: Mapping[str, Any]) -> dict[str, Any]:
     """Describe configured domain inputs using the provided config."""
-    from domainlib.renderers import renderer_map
     from domainlib.environments import environment_map
 
     if not isinstance(config, Mapping):
@@ -110,14 +110,13 @@ def _summary_table(summary: Mapping[str, Any]) -> Table:
         environment["description"] if environment is not None else None
     )
     if description is not None:
-        rows.update(
-            {
-                "Environment version": description["version"],
-                "Stochastic environment": str(description["stochastic"]),
-                "Declared inputs": ", ".join(description["inputs"]) or "—",
-                "Declared outputs": ", ".join(description["outputs"]) or "—",
-            }
-        )
+        description_rows = {
+            "Environment version": description["version"],
+            "Stochastic environment": str(description["stochastic"]),
+            "Declared inputs": ", ".join(description["inputs"]) or "—",
+            "Declared outputs": ", ".join(description["outputs"]) or "—",
+        }
+        rows.update(description_rows)
 
     for name, value in rows.items():
         table.add_row(Text(name), Text(value))

@@ -1,16 +1,25 @@
 """Collect named environment observations and render results."""
 
+from __future__ import annotations
+
 import json
+import tomllib
 import argparse
 from io import BytesIO
+from typing import Any, TYPE_CHECKING
 from pathlib import Path
 from dataclasses import asdict
+from collections.abc import Mapping
 
+from domainlib.renderers import renderer_map
 from domainlib.utils.config import serializable
 from domainlib.console.preview import write_preview, add_preview_arguments
 
+if TYPE_CHECKING:
+    from domainlib.console import ProgressDisplay
 
-def create_parser():
+
+def create_parser() -> argparse.ArgumentParser:
     """Describe observation acquisition and live-output options."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["sample", "render", "preview"])
@@ -34,16 +43,16 @@ def create_parser():
     return parser
 
 
-def read_config(path):
+def read_config(path: Path) -> dict[str, Any]:
     """Load the CLI's JSON or TOML domain description."""
     if path.suffix == ".toml":
-        import tomllib
-
         return tomllib.loads(path.read_text())
     return json.loads(path.read_text())
 
 
-def sample_observations(config, progress):
+def sample_observations(
+    config: dict[str, Any], progress: ProgressDisplay
+) -> tuple[list[Any], dict[str, Any]]:
     """Evaluate requests through the configured source."""
     with progress.phase("Preparing environment"):
         from domainlib.measurement import collect
@@ -58,7 +67,9 @@ def sample_observations(config, progress):
     return observations, provenance
 
 
-def load_observations(args, progress):
+def load_observations(
+    args: argparse.Namespace, progress: ProgressDisplay
+) -> tuple[list[Any], dict[str, str]]:
     """Read saved observations or prepared artifact records."""
     if args.observations:
         with progress.phase("Loading observations"):
@@ -89,33 +100,40 @@ def load_observations(args, progress):
     return observations, provenance
 
 
-def write_observations(observations, provenance, output, progress):
+def write_observations(
+    observations: list[Any],
+    provenance: Mapping[str, Any],
+    output: Path,
+    progress: ProgressDisplay,
+) -> list[Any]:
     """Export JSON without sending observation payloads to the display."""
     with progress.phase("Writing observations"):
-        payload = serializable(
-            {"provenance": provenance, "observations": observations}
-        )
+        result = {"provenance": provenance, "observations": observations}
+        payload = serializable(result)
         path = output / "observations.json"
         path.write_text(json.dumps(payload, indent=2))
 
     return payload["observations"]
 
 
-def render_observations(observations, config, output, progress):
+def render_observations(
+    observations: list[Any],
+    config: Mapping[str, Any],
+    output: Path,
+    progress: ProgressDisplay,
+) -> None:
     """Run the configured scientific artifact renderer."""
     renderer = config.get("renderer")
     if not renderer:
         return
 
     with progress.phase("Rendering figures"):
-        from domainlib.renderers import renderer_map
-
         cls = renderer_map[renderer["name"]]
         instance = cls(**renderer.get("kwargs", {}))
         instance.render(observations, output)
 
 
-def main():
+def main() -> None:
     from domainlib.console import ProgressDisplay
 
     parser = create_parser()
