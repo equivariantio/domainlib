@@ -4,11 +4,11 @@ from typing import Any, NamedTuple
 from pathlib import Path
 from zipfile import ZipFile
 
-from domainlib.dataset import HomogenousDataset
+from domainlib.dataset import HomogeneousDataset
 from domainlib.domains.disk import DiskDomain
 
 
-class DiskDataset[T: NamedTuple](HomogenousDataset[Path, bytes, T]):
+class DiskDataset[T: NamedTuple](HomogeneousDataset[Path, bytes, T]):
     """Dataset from resources stored on disk.
 
     The following line is to satisfy the type checker, which

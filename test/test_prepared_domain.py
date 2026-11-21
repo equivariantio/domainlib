@@ -59,7 +59,7 @@ def test_resource_and_manifest_digests(tmp_path):
     reopened = ArtifactDomain(domain.path)
     assert len(reopened) == 2
     with pytest.raises(ValueError, match="resource digest mismatch"):
-        reopened[0]
+        reopened.verify()
     with pytest.raises(KeyError):
         reopened[-1]
 
@@ -80,11 +80,19 @@ def test_missing_explicit_artifact_is_not_generated(tmp_path):
         ArtifactDomain(tmp_path / "missing")
 
 
-def test_corrupt_cache_is_not_regenerated(tmp_path):
+@pytest.mark.parametrize(
+    "change, error",
+    [
+        ({"schema": 99}, "schema"),
+        ({"preparation": {"value": "wrong"}}, "preparation identity mismatch"),
+    ],
+)
+def test_inconsistent_cache_is_not_regenerated(tmp_path, change, error):
     domain = BytesExample(tmp_path, {"value": "one"})
     calls = BytesExample.calls
-    (domain.path / "manifest.json").write_text('{"schema": 99}')
-    with pytest.raises(ValueError, match="schema"):
+    manifest = {**domain.metadata, **change}
+    (domain.path / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match=error):
         BytesExample(tmp_path, {"value": "one"})
     assert BytesExample.calls == calls
 
@@ -124,7 +132,9 @@ def test_concurrent_consumers_share_one_preparation(tmp_path):
             readers.append(reader)
             processes.append(process)
         assert all(reader.poll(30) for reader in readers)
-        assert readers[0].recv() == readers[1].recv()
+        digest, record = readers[0].recv()
+        assert readers[1].recv() == (digest, record)
+        assert record == b"shared"
         assert (tmp_path / "counter").read_text() == "prepared\n"
     finally:
         for process in processes:
@@ -134,6 +144,7 @@ def test_concurrent_consumers_share_one_preparation(tmp_path):
                 process.join()
         for reader in readers:
             reader.close()
+    assert all(process.exitcode == 0 for process in processes)
 
 
 def test_preparation_timeout_preserves_another_producers_lock(tmp_path):

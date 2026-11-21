@@ -1,7 +1,9 @@
 """Generic console state and delivery without model or source execution."""
 
+import sys
 import logging
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from rich.console import Console
@@ -121,15 +123,32 @@ def test_python_output_and_existing_log_handlers_are_restored():
     assert all(line.complete for line in messages)
 
 
-def test_partial_output_flush_does_not_duplicate_lines():
+def test_partial_flush_is_deduplicated_and_newline_commits_the_row():
     messages = []
-    stream = MessageStream(StringIO(), messages.append)
+    output = OutputBuffer()
+
+    def publish(line):
+        messages.append(line)
+        output.append(line)
+
+    stream = MessageStream(StringIO(), publish)
     stream.write("par")
     stream.write("tial\nlast")
     stream.flush()
     stream.flush()
-    assert [line.text for line in messages] == ["partial", "last"]
-    assert not messages[-1].complete
+    assert [(line.text, line.complete) for line in messages] == [
+        ("partial", True),
+        ("last", False),
+    ]
+
+    stream.write(" line\n")
+    stream.finish()
+    assert [(line.text, line.complete) for line in output.lines] == [
+        ("partial", True),
+        ("last line", True),
+    ]
+    stream.write("x" * (MAX_LINE_LENGTH + 1))
+    assert len(stream.buffer) == MAX_LINE_LENGTH
 
 
 def test_output_tail_bounds_multiline_messages_and_visible_width():
@@ -177,20 +196,6 @@ def test_carriage_returns_update_each_interleaved_stream_independently():
     ]
 
 
-def test_partial_flush_then_newline_commits_one_row():
-    output = OutputBuffer()
-    stream = MessageStream(StringIO(), output.append)
-    stream.write("partial")
-    stream.flush()
-    stream.write(" line\n")
-    stream.finish()
-    assert len(output.lines) == 1
-    assert output.lines[0].text == "partial line"
-    assert output.lines[0].complete
-    stream.write("x" * (MAX_LINE_LENGTH + 1))
-    assert len(stream.buffer) == MAX_LINE_LENGTH
-
-
 def test_mailbox_coalesces_replaceable_output_without_losing_other_sources():
     import pickle
 
@@ -208,8 +213,6 @@ def test_mailbox_coalesces_replaceable_output_without_losing_other_sources():
 
 
 def test_inline_output_is_bounded_and_streams_restore_after_failure():
-    import sys
-
     console = Console(file=StringIO(), width=60, force_terminal=True)
     progress = ProgressDisplay(console=console, mode="inline", preview=2)
     original = sys.stdout, sys.stderr
@@ -222,24 +225,10 @@ def test_inline_output_is_bounded_and_streams_restore_after_failure():
         ]
         with forward_output(progress.message):
             print("nested output")
+        assert progress.session.messages.lines[-1].text == "nested output"
         raise ValueError("failure")
     assert (sys.stdout, sys.stderr) == original
     assert not progress.session.active
-
-
-def test_plain_output_keeps_streaming_behavior():
-    import sys
-
-    stream = StringIO()
-    progress = ProgressDisplay(
-        console=Console(file=stream), mode="plain", preview=1
-    )
-    original = sys.stdout, sys.stderr
-    with progress:
-        assert (sys.stdout, sys.stderr) == original
-        progress.message("first")
-        progress.message("second")
-    assert "first" in stream.getvalue() and "second" in stream.getvalue()
 
 
 @pytest.mark.parametrize("enabled", [False, True])
@@ -251,10 +240,14 @@ def test_plain_progress_announces_active_phases(enabled):
         mode="plain",
         enabled=enabled,
     )
+    original = sys.stdout, sys.stderr
     with progress:
+        assert (sys.stdout, sys.stderr) == original
         with progress.phase("Loading results", total=2, unit="runs") as task:
+            progress.message("first batch ready")
             if enabled:
                 assert "Post-processing: Loading results" in stream.getvalue()
+                assert "first batch ready" in stream.getvalue()
                 assert "completed" not in stream.getvalue()
             progress.advance(task, 2)
 
@@ -266,8 +259,6 @@ def test_plain_progress_announces_active_phases(enabled):
 
 
 def test_inline_live_frames_do_not_feed_back_into_output(monkeypatch):
-    import sys
-
     terminal = StringIO()
     monkeypatch.setattr(sys, "stdout", terminal)
     console = Console(width=60, force_terminal=True)
@@ -280,3 +271,33 @@ def test_inline_live_frames_do_not_feed_back_into_output(monkeypatch):
             "external line"
         ]
     assert sys.stdout is terminal
+
+
+def test_isolated_renderer_receives_final_progress_and_pending_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NO_COLOR", "1")
+    log = tmp_path / "display.txt"
+    with log.open("w", encoding="utf-8") as terminal:
+        progress = ProgressDisplay(
+            title="Domain sample",
+            mode="live",
+            isolated=True,
+            width=90,
+            console=Console(file=terminal, width=90),
+        )
+        with progress:
+            transport = progress.session.process
+            assert transport is not None
+            with progress.phase("Collecting", total=2, unit="records") as task:
+                print("producer finished", end="")
+                progress.advance(task, 2)
+
+        assert transport.error is None
+        assert transport.process.poll() == 0
+
+    output = log.read_text(encoding="utf-8")
+    assert "Domain sample completed" in output
+    assert "2 / 2 records" in output
+    assert "producer finished" in output

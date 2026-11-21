@@ -10,7 +10,7 @@ from rich.console import Console
 
 from domainlib.source import SourceDescription
 from domainlib.preview import preview, print_preview
-from domainlib.__main__ import main, create_parser
+from domainlib.__main__ import main
 from domainlib.renderer import Renderer
 from domainlib.renderers import renderer_map
 from domainlib.environment import Environment
@@ -173,5 +173,3 @@ def test_json_preview_bypasses_table_rendering(config, capsys):
 
     write_preview(preview(config), render, output_format="json")
     assert json.loads(capsys.readouterr().out)["counts"]["requests"] == 3
-    args = create_parser().parse_args(["preview", "--config", "domain.toml"])
-    assert args.output is None

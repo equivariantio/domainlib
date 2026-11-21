@@ -559,7 +559,7 @@ class BatchedDataset[U, R, I](Dataset):
 
     def balance(
         self,
-        dataset: BatchedSubset[U, R, I] | None = None,
+        dataset: BatchedDataset[U, R, I] | None = None,
         by_attr: str | list[str | None] | None = None,
         split_min_sizes: list[int] | None = None,
         split_max_sizes: list[int] | None = None,
@@ -599,7 +599,7 @@ class BatchedDataset[U, R, I](Dataset):
 
     def _balance(
         self,
-        dataset: BatchedSubset[U, R, I] | None = None,
+        dataset: BatchedDataset[U, R, I] | None = None,
         by_attr: str | list[str | None] | None = None,
         split_min_sizes: list[int] | None = None,
         split_max_sizes: list[int] | None = None,
@@ -636,7 +636,7 @@ class BatchedDataset[U, R, I](Dataset):
             by_attr = [by_attr]
 
         if dataset is None:
-            dataset = BatchedSubset(self, self.indices)
+            dataset = self
 
         if split_min_sizes == [] or split_min_sizes is None:
             split_min_sizes = [0]
@@ -646,14 +646,20 @@ class BatchedDataset[U, R, I](Dataset):
         # group samples by specified attr
         attr_dict = defaultdict(list)
         attr_key, by_attr = by_attr[0], by_attr[1:]
-        for i in range(len(dataset)):
-            item = dataset[i]
+        for i, item in enumerate(dataset.items()):
             if attr_key is None:
                 attr_val = i
             elif isinstance(item, Mapping) and attr_key in item:
-                attr_val = getattr(item, attr_key)
+                attr_val = item[attr_key]
             else:
                 raise IndexError(f"Attribute {attr_key} not in dataset item")
+
+            if isinstance(attr_val, Tensor):
+                if attr_val.ndim != 0:
+                    raise ValueError(
+                        "Balance attributes must be scalar values"
+                    )
+                attr_val = attr_val.item()
             attr_dict[attr_val].append(i)
 
         subset_splits = []
@@ -908,14 +914,8 @@ class BatchedSubset[U, R, I](BatchedDataset[U, R, I]):
     the origin dataset. ``_get_item``, and anything that depends on it (like
     item iterators), play along with this remapped access scheme.
 
-    Note that this class is also purposefully made (pseudo-)concrete by
-    overwriting abstract methods of ``BatchedDataset``, but they simply throw
-    ``NotImplementedErrors`` if invoked. This makes clear its expected role
-    purely as a "shell" dataset while allowing it be instantiated directly
-    without itself being specialized. (This is arguably a bit improper, or
-    smelly at the very least; its usage, primarily in dataset
-    splitting/balancing operations, should perhaps be reconsidered and
-    eventually refactored.)
+    The subset delegates item processing to the source dataset. Its batch
+    hooks raise ``NotImplementedError`` because it has no batches of its own.
     """
 
     def __init__(
@@ -924,6 +924,8 @@ class BatchedSubset[U, R, I](BatchedDataset[U, R, I]):
         indices: list[int],
     ) -> None:
         self.dataset = dataset
+        self._indices = None
+        self._dataset_len = None
         self.indices = indices
 
     def _get_item(self, item_index: int) -> I:
@@ -936,7 +938,7 @@ class BatchedSubset[U, R, I](BatchedDataset[U, R, I]):
         return self.dataset._get_item(self.indices[item_index])
 
     def _get_dataset_len(self) -> int:
-        return len(self.indices)
+        return len(self.dataset)
 
     def _get_batch_for_item(self, item_index: int) -> tuple[int, int]:
         raise NotImplementedError
@@ -953,7 +955,9 @@ class BatchedSubset[U, R, I](BatchedDataset[U, R, I]):
         item_data: I,
         item_index: int,
     ) -> I:
-        raise NotImplementedError
+        return self.dataset._process_item_data(
+            item_data, self.dataset.indices[item_index]
+        )
 
 
 class HomogeneousDataset[U, R, I](BatchedDataset[U, R, I]):
