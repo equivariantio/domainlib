@@ -6,17 +6,21 @@ import json
 import tomllib
 import argparse
 from io import BytesIO
-from typing import Any, TYPE_CHECKING
+from typing import Any
 from pathlib import Path
 from dataclasses import asdict
 from collections.abc import Mapping
 
+import torch
+
+from domainlib.console import ProgressDisplay
+from domainlib.preview import preview, print_preview
 from domainlib.renderers import renderer_map
+from domainlib.measurement import collect
+from domainlib.environments import construct_environment
 from domainlib.utils.config import serializable
 from domainlib.console.preview import write_preview, add_preview_arguments
-
-if TYPE_CHECKING:
-    from domainlib.console import ProgressDisplay
+from domainlib.domains.prepared import ArtifactDomain
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -55,9 +59,6 @@ def sample_observations(
 ) -> tuple[list[Any], dict[str, Any]]:
     """Evaluate requests through the configured source."""
     with progress.phase("Preparing environment"):
-        from domainlib.measurement import collect
-        from domainlib.environments import construct_environment
-
         environment = construct_environment(config["environment"])
         source = environment.sources[config.get("source", "observations")]
 
@@ -75,15 +76,12 @@ def load_observations(
         with progress.phase("Loading observations"):
             payload = json.loads(args.observations.read_text())
             observations = payload["observations"]
+
         provenance = {"observations": str(args.observations.resolve())}
         return observations, provenance
 
     observations = []
     with progress.phase("Loading artifact", unit="records") as task:
-        import torch
-
-        from domainlib.domains.prepared import ArtifactDomain
-
         domain = ArtifactDomain(args.artifact)
         for key in domain:
             value = torch.load(
@@ -134,8 +132,6 @@ def render_observations(
 
 
 def main() -> None:
-    from domainlib.console import ProgressDisplay
-
     parser = create_parser()
     args = parser.parse_args()
     if args.command != "preview" and args.output is None:
@@ -143,8 +139,6 @@ def main() -> None:
 
     config = read_config(args.config)
     if args.command == "preview":
-        from domainlib.preview import preview, print_preview
-
         summary = preview(config)
         summary["config_file"] = str(args.config.resolve())
         write_preview(

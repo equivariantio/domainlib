@@ -30,6 +30,7 @@ class ClassRegistry[T](MutableMapping[str, type[T]]):
         base: type[T],
         classes: Mapping[str, type[T]],
     ) -> None:
+        """Construct a ClassRegistry."""
         self.group = group
         self.base = base
         self._classes = dict(classes)
@@ -44,6 +45,7 @@ class ClassRegistry[T](MutableMapping[str, type[T]]):
         return plugins
 
     def __getitem__(self, name: str) -> type[T]:
+        """Get the registered class entry for the provided name."""
         entries = self._plugins.get(name, [])
         if len(entries) > 1 or (entries and name in self._classes):
             providers = [
@@ -88,6 +90,7 @@ class ClassRegistry[T](MutableMapping[str, type[T]]):
             )
 
     def __setitem__(self, name: str, cls: type[T]) -> None:
+        """Register the provide class under the provided name."""
         self._validate(cls)
         if name in self and self[name] is not cls:
             raise ValueError(f"Duplicate {self.group} name {name!r}")
@@ -95,6 +98,7 @@ class ClassRegistry[T](MutableMapping[str, type[T]]):
             self._classes[name] = cls
 
     def __delitem__(self, name: str) -> None:
+        """Remove a class entry from the registry."""
         if name not in self:
             raise KeyError(name)
 
@@ -103,12 +107,15 @@ class ClassRegistry[T](MutableMapping[str, type[T]]):
         self._plugins.pop(name, None)
 
     def __contains__(self, name: object) -> bool:
+        """Check if a class entry is contained within the registry."""
         return isinstance(name, str) and (
             name in self._classes or name in self._plugins
         )
 
     def __iter__(self) -> Iterator[str]:
+        """Provide an iterator over registered class names."""
         return iter(dict.fromkeys((*self._classes, *sorted(self._plugins))))
 
     def __len__(self) -> int:
+        """Get the number of registered class entries."""
         return len(self._classes.keys() | self._plugins.keys())

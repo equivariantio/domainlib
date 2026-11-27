@@ -6,15 +6,9 @@ from domainlib.environment import Environment
 environment_map = ClassRegistry("domainlib.environments", Environment, {})
 
 
-def construct_environment(component: dict | None) -> Environment | None:
-    """Construct an environment from its serializable description."""
-    if component is None:
-        return None
-
-    if not isinstance(component, dict) or component.keys() - {
-        "name",
-        "kwargs",
-    }:
+def construct_environment(component: dict) -> Environment:
+    """Construct an environment from a provided component description."""
+    if component.keys() - {"name", "kwargs"}:
         raise ValueError("Environment requires name and optional kwargs")
 
     name = component.get("name")

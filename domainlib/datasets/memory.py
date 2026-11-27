@@ -74,8 +74,8 @@ class RecordDataset[T: NamedTuple](HomogenousDataset[int, T, T]):
 
 from typing import Unpack
 
-import torch.nn.functional as F
 from torch import Tensor
+from torch.nn import functional as F
 
 from domainlib.domain import SequenceDomain
 from domainlib.dataset import TupleDataset, DatasetKwargs

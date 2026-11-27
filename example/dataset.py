@@ -1,7 +1,9 @@
+"""Simple dataset example."""
+
 from typing import NamedTuple
 
-from trainlib.domain import SequenceDomain
-from trainlib.datasets.memory import TupleDataset
+from domainlib.domain import SequenceDomain
+from domainlib.dataset import TupleDataset
 
 
 class Record(NamedTuple):

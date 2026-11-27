@@ -69,11 +69,8 @@ from bisect import bisect
 from typing import Unpack, TypedDict
 from functools import lru_cache
 from collections import defaultdict
-from collections.abc import Mapping, Callable, Iterator
+from collections.abc import Mapping, Callable, Hashable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-
-from torch import Tensor
-from torch.utils.data import Dataset
 
 from domainlib.utils import job
 from domainlib.domain import Domain, SequenceDomain
@@ -81,6 +78,9 @@ from domainlib.transform import Transform
 from domainlib.utils.allocation import allocate_counts
 
 logger: logging.Logger = logging.getLogger(__name__)
+
+
+type Attr[I] = str | Callable[[I], Hashable]
 
 
 class DatasetKwargs[I](TypedDict, total=False):
@@ -91,7 +91,7 @@ class DatasetKwargs[I](TypedDict, total=False):
     num_workers: int
 
 
-class BatchedDataset[U, R, I](Dataset):
+class BatchedDataset[U, R, I]:
     """Generic dataset that dynamically pulls batched data from resources.
 
     (e.g., files, remote locations, streams, etc).
@@ -380,7 +380,7 @@ class BatchedDataset[U, R, I](Dataset):
         self,
         fracs: list[float],
         dataset: BatchedDataset | None = None,
-        by_attr: str | list[str | None] | None = None,
+        by_attr: Attr[I] | list[Attr[I] | None] | None = None,
         shuffle_strata: bool = True,
         require_each: bool = False,
         stratify_by: str | None = None,
@@ -451,8 +451,8 @@ class BatchedDataset[U, R, I](Dataset):
         assert math.isclose(sum(fracs), 1) and sum(fracs) <= 1, (
             "Fractions do not sum to 1"
         )
-
-        if isinstance(by_attr, str) or by_attr is None:
+        
+        if not isinstance(by_attr, list):
             by_attr = [by_attr]
 
         if dataset is None:
@@ -464,18 +464,17 @@ class BatchedDataset[U, R, I](Dataset):
         # group samples by specified attr
         attr_dict = defaultdict(list)
         attr_key, by_attr = by_attr[0], by_attr[1:]
+
         for i, item in enumerate(dataset.items()):
             if attr_key is None:
                 attr_val = i
+            elif isinstance(attr_key, Callable):
+                attr_val = attr_key(item)
             elif isinstance(item, Mapping) and attr_key in item:
                 attr_val = item[attr_key]
             else:
                 raise IndexError(f"Attribute {attr_key} not in dataset item")
 
-            if isinstance(attr_val, Tensor):
-                if attr_val.ndim != 0:
-                    raise ValueError("Split attributes must be scalar values")
-                attr_val = attr_val.item()
             attr_dict[attr_val].append(i)
 
         if by_attr == []:
@@ -632,7 +631,7 @@ class BatchedDataset[U, R, I](Dataset):
         if by_attr == []:
             raise ValueError("Cannot parse empty value list")
 
-        if isinstance(by_attr, str) or by_attr is None:
+        if not isinstance(by_attr, list):
             by_attr = [by_attr]
 
         if dataset is None:
@@ -649,17 +648,13 @@ class BatchedDataset[U, R, I](Dataset):
         for i, item in enumerate(dataset.items()):
             if attr_key is None:
                 attr_val = i
+            elif isinstance(attr_key, Callable):
+                attr_val = attr_key(item)
             elif isinstance(item, Mapping) and attr_key in item:
                 attr_val = item[attr_key]
             else:
                 raise IndexError(f"Attribute {attr_key} not in dataset item")
 
-            if isinstance(attr_val, Tensor):
-                if attr_val.ndim != 0:
-                    raise ValueError(
-                        "Balance attributes must be scalar values"
-                    )
-                attr_val = attr_val.item()
             attr_dict[attr_val].append(i)
 
         subset_splits = []

@@ -7,11 +7,12 @@ from typing import TYPE_CHECKING
 from collections.abc import Sized, Iterable
 
 import numpy as np
-from torch import Tensor
 
 from domainlib.source import Source
 
 if TYPE_CHECKING:
+    from torch import Tensor
+
     from domainlib.console import ProgressDisplay
 
 

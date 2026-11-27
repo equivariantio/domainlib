@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "domainlib"
-version = "0.3.7"
+version = "0.4.0"
 description = "Minimal framework for ML domain definitions."
 requires-python = ">=3.12"
 authors = []
@@ -22,7 +22,6 @@ classifiers = [
     "Intended Audience :: End Users/Desktop",
 ]
 dependencies = [
-    "torch",
     "numpy",
     "tqdm",
     "colorama",
@@ -47,7 +46,9 @@ doc = [
 test = [
     "pytest",
     "keyring",
+    "torch",
 ]
+torch = ["torch"]
 
 [project.urls]
 Homepage = "https://doc.ord.sh/domainlib"
@@ -100,3 +101,16 @@ authenticate = "always"
 
 [tool.uv.sources]
 torch = { index = "pytorch" }
+trainlib = { index = "ord" }
+trainlib-forecasting = { index = "ord" }
+# declare all workspace packages here; no defs then needed in member packages
+domainlib = { workspace = true }
+domainlib-bistable = { workspace = true }
+domainlib-solar = { workspace = true }
+domainlib-sphere = { workspace = true }
+domainlib-streamflow = { workspace = true }
+domainlib-thermal = { workspace = true }
+domainlib-trajectory = { workspace = true }
+
+[tool.uv.workspace]
+members = ["plugin/*"]
