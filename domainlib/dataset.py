@@ -129,6 +129,16 @@ class BatchedDataset[U, R, I]:
             subject to the provided pre_transform. Processed batches at this
             stage are cached (if enabled).
 
+            Note: this is really the *key* operation for batched datasets, and
+            it's intentional that the ``R -> [I]`` bridge can be implemented as
+            a single operation rather than, e.g., sweeping up groups of items
+            under an ``R -> I`` map. This is because we expect resources ``R``
+            can produce whole item collections outright without a more atomic
+            factorization split across methods (like reading a file with many
+            records). A trivial mapping here will wrap a singleton item
+            produced by each resource, so a dataset "batch" is really the same
+            as an individual item.
+
         [I] -> I      :: self.get_batch(batch_index)[index_in_batch]
 
             Select individual items from batches in _get_item. At this stage,
@@ -142,13 +152,13 @@ class BatchedDataset[U, R, I]:
 
     .. note::
 
-        As far as positioning, this class is meant to play nice with PyTorch
-        DataLoaders, hence the inheritance from ``torch.Dataset``. The value
-        add in using this class rather than the ``torch.Dataset`` base directly
-        is almost entirely in the logic it implements to map out of *batched
-        resources* that are holding data, and flattening them out into typical
-        dataset items. There are also some QoL features when it comes to
-        splitting and balancing samples.
+        As far as positioning, this class once inherited directly from
+        ``torch.Dataset`` (but has since been made ``torch``-independent). The
+        value add in using this class rather than the ``torch.Dataset`` base
+        directly is almost entirely in the logic it implements to map out of
+        *batched resources* that are holding data, and flattening them out into
+        typical dataset items. There are also some QoL features when it comes
+        to splitting and balancing samples.
 
     .. note::
 
@@ -157,7 +167,8 @@ class BatchedDataset[U, R, I]:
         walk over the resources that provide data, but we don't necessarily
         presuppose an ordered walk over samples within batches. Point being:
         ``torch.Dataset``, not ``torch.IterableDataset``, is the appropriate
-        superclass, even when we're working around iterable ``Domains``.
+        class to compare to, even when we're working around iterable
+        ``Domains``.
 
     .. note::
 
@@ -451,7 +462,7 @@ class BatchedDataset[U, R, I]:
         assert math.isclose(sum(fracs), 1) and sum(fracs) <= 1, (
             "Fractions do not sum to 1"
         )
-        
+
         if not isinstance(by_attr, list):
             by_attr = [by_attr]
 

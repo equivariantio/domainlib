@@ -30,7 +30,9 @@ def test_stratified_split_partitions_a_view_and_is_reproducible(
         rng = random.Random(7)
         monkeypatch.setattr(random, "shuffle", rng.shuffle)
         return dataset.split(
-            [0.5, 0.25, 0.25], stratify_by="regime", require_each=True
+            [0.5, 0.25, 0.25],
+            by_attr=[lambda row: row["regime"].item(), None],
+            require_each=True,
         )
 
     splits = split()
@@ -159,6 +161,9 @@ def test_balance_uses_nested_tensor_strata_inside_existing_view() -> None:
     )
     dataset.indices = [5, 1, 3, 0, 2, 4]
 
-    dataset.balance(by_attr=["site", "regime"], shuffle_strata=False)
+    dataset.balance(
+        by_attr=["site", lambda row: row["regime"].item()],
+        shuffle_strata=False,
+    )
 
     assert [record["id"] for record in dataset] == [5, 3, 1, 2]

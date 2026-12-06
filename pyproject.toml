@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "domainlib"
-version = "0.4.0"
+version = "0.4.1"
 description = "Minimal framework for ML domain definitions."
 requires-python = ">=3.12"
 authors = []
@@ -103,7 +103,10 @@ authenticate = "always"
 torch = { index = "pytorch" }
 trainlib = { index = "ord" }
 trainlib-forecasting = { index = "ord" }
-# declare all workspace packages here; no defs then needed in member packages
+
+# declare all workspace packages here, even if not direct dependencies of the
+# root package; no defs are then needed in member packages, and all can refer
+# to each other's editable source with `workspace = true` declared.
 domainlib = { workspace = true }
 domainlib-bistable = { workspace = true }
 domainlib-solar = { workspace = true }

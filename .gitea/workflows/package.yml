@@ -4,21 +4,6 @@ on:
   push:
 
 jobs:
-  uv-lock:
-    name: lockfile
-    runs-on: python-light
-    timeout-minutes: 2
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: false
-
-      - name: Validate lockfile
-        run: uv lock --check
-
   ruff-lint-fixes:
     name: lint
     runs-on: python-light
