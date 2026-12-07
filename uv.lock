@@ -628,7 +628,7 @@ wheels = [
 
 [[package]]
 name = "domainlib"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "." }
 dependencies = [
     { name = "colorama" },
@@ -679,7 +679,7 @@ provides-extras = ["dev", "doc", "test", "torch"]
 
 [[package]]
 name = "domainlib-bistable"
-version = "0.1.8"
+version = "0.2.0"
 source = { editable = "plugin/bistable" }
 dependencies = [
     { name = "domainlib-trajectory" },
@@ -724,7 +724,7 @@ provides-extras = ["dev", "doc", "test", "trainlib"]
 
 [[package]]
 name = "domainlib-solar"
-version = "0.1.5"
+version = "0.2.0"
 source = { editable = "plugin/solar" }
 dependencies = [
     { name = "domainlib-trajectory", extra = ["measured"] },
@@ -750,7 +750,7 @@ provides-extras = ["trainlib", "test"]
 
 [[package]]
 name = "domainlib-sphere"
-version = "0.1.8"
+version = "0.2.0"
 source = { editable = "plugin/sphere" }
 dependencies = [
     { name = "domainlib-trajectory" },
@@ -795,7 +795,7 @@ provides-extras = ["dev", "doc", "test", "trainlib"]
 
 [[package]]
 name = "domainlib-streamflow"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "plugin/streamflow" }
 dependencies = [
     { name = "domainlib-trajectory", extra = ["measured"] },
@@ -817,7 +817,7 @@ provides-extras = ["trainlib"]
 
 [[package]]
 name = "domainlib-thermal"
-version = "0.1.9"
+version = "0.2.0"
 source = { editable = "plugin/thermal" }
 dependencies = [
     { name = "domainlib-trajectory" },
@@ -866,7 +866,7 @@ provides-extras = ["dev", "doc", "test", "trainlib"]
 
 [[package]]
 name = "domainlib-trajectory"
-version = "0.2.6"
+version = "0.3.1"
 source = { editable = "plugin/trajectory" }
 dependencies = [
     { name = "domainlib", extra = ["torch"] },
@@ -917,7 +917,7 @@ requires-dist = [
     { name = "sphinx-autodoc-typehints", marker = "extra == 'doc'" },
     { name = "sphinx-togglebutton", marker = "extra == 'doc'" },
     { name = "torch", index = "https://download.pytorch.org/whl/cu128" },
-    { name = "trainlib", extras = ["torch"], marker = "extra == 'trainlib'", specifier = ">=0.11", index = "https://git.ord.sh/api/packages/eqv-pkg/pypi/simple/" },
+    { name = "trainlib", extras = ["torch"], marker = "extra == 'trainlib'", specifier = ">=0.12.0", index = "https://git.ord.sh/api/packages/eqv-pkg/pypi/simple/" },
     { name = "trainlib-forecasting", marker = "extra == 'test'", index = "https://git.ord.sh/api/packages/eqv-pkg/pypi/simple/" },
     { name = "trainlib-forecasting", marker = "extra == 'trainlib'", index = "https://git.ord.sh/api/packages/eqv-pkg/pypi/simple/" },
 ]
@@ -2748,7 +2748,7 @@ wheels = [
 
 [[package]]
 name = "sphinx-autodoc-typehints"
-version = "3.17.8"
+version = "3.17.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docutils", version = "0.22.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
@@ -2758,9 +2758,9 @@ dependencies = [
     { name = "sphinx", version = "9.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "typing-extensions", marker = "python_full_version < '3.15'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b9/82/b621245549893878c54cf2e27369faba20bef65f19b5fca09867d77d4d74/sphinx_autodoc_typehints-3.17.8.tar.gz", hash = "sha256:7517f5983d75337a270e76d47bd9b65b55549af5a616895c42d31cd1d348aada", size = 527363, upload-time = "2026-12-04T17:29:42.95Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/01/3e/0b36fad7b52a60f617d51bc8078e29d5556b33c4c8a4a0d87fb9eb15c593/sphinx_autodoc_typehints-3.17.9.tar.gz", hash = "sha256:4ae2b555c6393b8893ef15e0f133dceabe1878e08343ee938b13dd22075af7cb", size = 528634, upload-time = "2026-12-06T18:48:06.366Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/fa/8ab6f2525f0c080024c441430dc84c1bf262550875252e86846f60a871a6/sphinx_autodoc_typehints-3.17.8-py3-none-any.whl", hash = "sha256:1635ef9e9c0363d99bdc7acaac43dfaae1d7dc5b1f93b4ee978f0545e19de121", size = 204049, upload-time = "2026-12-04T17:29:41.24Z" },
+    { url = "https://files.pythonhosted.org/packages/b9/ad/7db1d64acefd65bb859e831d5a4516acdf9b8f8eb0d6b39cec4badf9f4ee/sphinx_autodoc_typehints-3.17.9-py3-none-any.whl", hash = "sha256:add1bd466f761b94e810e0ea589eecf5599bde0f3e31c54b42f178f16a44ca3a", size = 204543, upload-time = "2026-12-06T18:48:05.009Z" },
 ]
 
 [[package]]
@@ -3015,7 +3015,7 @@ wheels = [
 
 [[package]]
 name = "trainlib"
-version = "0.11.0"
+version = "0.12.0"
 source = { registry = "https://git.ord.sh/api/packages/eqv-pkg/pypi/simple/" }
 dependencies = [
     { name = "colorama" },
@@ -3026,9 +3026,9 @@ dependencies = [
     { name = "rich" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/files/trainlib/0.11.0/trainlib-0.11.0.tar.gz", hash = "sha256:19f5845037326fad844e9068ed45322600061f3d55a5593c8aa2f2f9651cbac8" }
+sdist = { url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/files/trainlib/0.12.0/trainlib-0.12.0.tar.gz", hash = "sha256:84592299426dcbe010af453945fd79312e4226f1e8bc4379f56e51fa112a3729" }
 wheels = [
-    { url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/files/trainlib/0.11.0/trainlib-0.11.0-py3-none-any.whl", hash = "sha256:39b1b790f99f0587c104292315338c928045679a0a81f13c2a8d4249c7b492d1" },
+    { url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/files/trainlib/0.12.0/trainlib-0.12.0-py3-none-any.whl", hash = "sha256:ef088ccb399cfe0696a214e70bb49b89458cf7afa5de35c1fa0686e98557705e" },
 ]
 
 [package.optional-dependencies]
@@ -3040,17 +3040,17 @@ torch = [
 
 [[package]]
 name = "trainlib-forecasting"
-version = "0.2.3"
+version = "0.3.1"
 source = { registry = "https://git.ord.sh/api/packages/eqv-pkg/pypi/simple/" }
 dependencies = [
     { name = "domainlib" },
     { name = "numpy" },
     { name = "torch" },
-    { name = "trainlib" },
+    { name = "trainlib", extra = ["torch"] },
 ]
-sdist = { url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/files/trainlib-forecasting/0.2.3/trainlib_forecasting-0.2.3.tar.gz", hash = "sha256:e9cf93a8bdb7a0a199eaeb7bc45e3c1f7fadc4fb087f64485455e39d8e95c5a0" }
+sdist = { url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/files/trainlib-forecasting/0.3.1/trainlib_forecasting-0.3.1.tar.gz", hash = "sha256:efa9c69a743633489a7a0f5efabff3dc0d628171a42dffda2c5c466ecf488ce8" }
 wheels = [
-    { url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/files/trainlib-forecasting/0.2.3/trainlib_forecasting-0.2.3-py3-none-any.whl", hash = "sha256:d230c34fbd849eb7f32cbd110b140bcd0772187564f5b8d377a56e3bf0095f0b" },
+    { url = "https://git.ord.sh/api/packages/eqv-pkg/pypi/files/trainlib-forecasting/0.3.1/trainlib_forecasting-0.3.1-py3-none-any.whl", hash = "sha256:c3b3b1784c1d41daf2a2d52f6503b06860254cdc29331fd486bd1dabbe0e13d1" },
 ]
 
 [[package]]
