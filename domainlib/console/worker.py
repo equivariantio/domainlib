@@ -5,6 +5,7 @@ import signal
 import traceback
 from time import monotonic
 from pickle import UnpicklingError
+from typing import Any, BinaryIO
 from importlib import import_module
 from threading import Thread
 from contextlib import suppress, redirect_stdout
@@ -12,15 +13,22 @@ from contextlib import suppress, redirect_stdout
 from rich.live import Live
 from rich.console import Group, Console
 
+from domainlib.console.view import ConsoleView
 from domainlib.console.messages import OutputBuffer
 from domainlib.console.protocol import send, receive
 from domainlib.console.transport import Mailbox
 
 
 class ViewWorker:
-    """Apply snapshots and refresh a view using an independent clock."""
+    """Apply snapshots and refresh views under a separate clock."""
 
-    def __init__(self, source, output, view, refresh_per_second):
+    def __init__(
+        self,
+        source: BinaryIO,
+        output: BinaryIO,
+        view: ConsoleView,
+        refresh_per_second: float,
+    ) -> None:
         self.source, self.output = source, output
         self.mailbox = Mailbox()
         self.view = view
@@ -61,7 +69,7 @@ class ViewWorker:
         except (EOFError, OSError, UnpicklingError):
             self.mailbox.close(None, interrupted=True)
 
-    def _frames(self, live) -> None:
+    def _frames(self, live: Live) -> None:
         deadline = monotonic() + self.interval
         while True:
             wait = max(0.0, deadline - monotonic())
@@ -73,7 +81,7 @@ class ViewWorker:
                 live.refresh()
                 deadline = monotonic() + self.interval
 
-    def _apply(self, packet) -> bool:
+    def _apply(self, packet: dict[str, Any]) -> bool:
         state = packet["state"]
         if state is not None:
             self.view.restore(state)
@@ -85,7 +93,7 @@ class ViewWorker:
         return packet["close"]
 
 
-def construct_view(initial):
+def construct_view(initial: dict[str, Any]) -> ConsoleView:
     """Import the requested terminal view."""
     module, name = initial["view"].split(":", 1)
     view_type = import_module(module)
@@ -99,13 +107,13 @@ def construct_view(initial):
     return view
 
 
-def report_error(output):
+def report_error(output: BinaryIO) -> None:
     """Attempt to report errors when the parent may have already exited."""
     with suppress(OSError):
         send(output, {"error": traceback.format_exc()})
 
 
-def main():
+def main() -> None:
     """Entry point pipe for process."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     source, output = sys.stdin.buffer, sys.stdout.buffer

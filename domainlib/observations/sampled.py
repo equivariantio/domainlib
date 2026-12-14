@@ -15,7 +15,7 @@ from domainlib.observation import Observation
 class SampledObservation(Observation):
     """Base class for observation content drawn from an expert.
 
-    Class variables:
+    Parameters:
         values: [batch, draws, tokens, features]
         coordinates: [batch, draws, tokens, coordinate_features]
         valid: [batch, draws, tokens] bool

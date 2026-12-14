@@ -24,7 +24,7 @@ from domainlib.domains.prepared import ArtifactDomain
 
 
 def create_parser() -> argparse.ArgumentParser:
-    """Describe observation acquisition and live-output options."""
+    """Create primary CLI entry point parser."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["sample", "render", "preview"])
     parser.add_argument("--config", required=True, type=Path)
@@ -104,7 +104,7 @@ def write_observations(
     output: Path,
     progress: ProgressDisplay,
 ) -> list[Any]:
-    """Export JSON without sending observation payloads to the display."""
+    """Export JSON observations."""
     with progress.phase("Writing observations"):
         result = {"provenance": provenance, "observations": observations}
         payload = serializable(result)
@@ -120,7 +120,7 @@ def render_observations(
     output: Path,
     progress: ProgressDisplay,
 ) -> None:
-    """Run the configured scientific artifact renderer."""
+    """Run the configured artifact renderer."""
     renderer = config.get("renderer")
     if not renderer:
         return

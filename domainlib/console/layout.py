@@ -1,7 +1,7 @@
 """Queue selection and terminal formatting."""
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Iterable, Sequence
 
 from rich.rule import Rule
 from rich.text import Text
@@ -15,7 +15,7 @@ def preview_rows(
     size: int,
     *,
     completed_order: Mapping[str, tuple[float, float]] | None = None,
-):
+) -> list[tuple[str, str]]:
     """Create preview layout, centering active items."""
     active, completed, queued = [], [], []
     for row in rows:
@@ -78,8 +78,8 @@ def dots(states: Sequence[str], width: int, active_style: str) -> Text:
 def queue_block(
     console: Console,
     table: Table,
-    rows,
-    visible,
+    rows: Iterable[tuple[str, str]],
+    visible: Iterable[str],
     noun: str,
     *,
     heading: Text | None = None,

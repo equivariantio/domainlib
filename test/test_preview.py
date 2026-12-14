@@ -16,7 +16,6 @@ from domainlib.renderers import renderer_map
 from domainlib.environment import Environment
 from domainlib.environments import environment_map
 from domainlib.utils.config import field_values
-from domainlib.console.preview import write_preview
 
 
 class PreviewEnvironment(Environment):
@@ -106,6 +105,10 @@ def test_preview_supports_render_only_config(config):
 def test_preview_cli_needs_no_output_and_prints_json(
     config, tmp_path, monkeypatch, capsys, extension
 ):
+    def unexpected_table(*args, **kwargs):
+        pytest.fail("JSON preview rendered a table")
+
+    monkeypatch.setattr("domainlib.__main__.print_preview", unexpected_table)
     path = tmp_path / f"domain.{extension}"
     text = json.dumps(config)
     if extension == "toml":
@@ -165,11 +168,3 @@ def test_preview_rejects_invalid_domain_settings(config, override):
 def test_shared_field_values_keep_numeric_and_boolean_values_distinct():
     result = field_values([{"choice": 1}, {"choice": True}, {"choice": 1}])
     assert json.dumps(result["choice"]) == "[1, true]"
-
-
-def test_json_preview_bypasses_table_rendering(config, capsys):
-    def render(*args, **kwargs):
-        raise AssertionError("JSON output entered table rendering")
-
-    write_preview(preview(config), render, output_format="json")
-    assert json.loads(capsys.readouterr().out)["counts"]["requests"] == 3

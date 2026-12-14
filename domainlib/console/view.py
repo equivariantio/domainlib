@@ -1,4 +1,4 @@
-"""Rendering boundary for compact, application-owned display state."""
+"""Rendering boundary for compact, application-managed display state."""
 
 from abc import ABC, abstractmethod
 from typing import Any

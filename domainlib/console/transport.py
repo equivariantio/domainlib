@@ -4,15 +4,17 @@ import sys
 import contextlib
 import subprocess
 from queue import Empty, Queue
+from typing import Any, BinaryIO, overload
 from threading import Thread, Condition
 from collections import deque
 
+from domainlib.console.view import ConsoleView
 from domainlib.console.messages import OutputLine
 from domainlib.console.protocol import send, receive
 
 
 class Mailbox:
-    """Keep one pending snapshot and a bounded tail of console messages."""
+    """Manager class for console messages."""
 
     def __init__(self) -> None:
         self.condition = Condition()
@@ -22,7 +24,7 @@ class Mailbox:
         self.closing = False
         self.interrupted = False
 
-    def update(self, state) -> None:
+    def update(self, state: dict[str, Any] | None) -> None:
         with self.condition:
             self.state = state
             self.condition.notify()
@@ -50,7 +52,7 @@ class Mailbox:
 
         self.messages.append(text)
 
-    def close(self, state, interrupted: bool) -> None:
+    def close(self, state: dict[str, Any] | None, interrupted: bool) -> None:
         with self.condition:
             if state is not None:
                 self.state = state
@@ -59,7 +61,7 @@ class Mailbox:
             self.interrupted = interrupted
             self.condition.notify()
 
-    def put(self, packet) -> None:
+    def put(self, packet: dict[str, Any]) -> None:
         """Apply a received packet before waking the renderer."""
         with self.condition:
             if packet["state"] is not None:
@@ -74,7 +76,13 @@ class Mailbox:
 
             self.condition.notify()
 
-    def receive(self, timeout=None):
+    @overload
+    def receive(self, timeout: None = None) -> dict[str, Any]: ...
+
+    @overload
+    def receive(self, timeout: float | None) -> dict[str, Any] | None: ...
+
+    def receive(self, timeout: float | None = None) -> dict[str, Any] | None:
         with self.condition:
             if not self.condition.wait_for(self._available, timeout=timeout):
                 return None
@@ -95,14 +103,16 @@ class Mailbox:
 
             return packet
 
-    def _available(self):
+    def _available(self) -> bool:
         return self.state is not None or bool(self.messages) or self.closing
 
 
 class ProcessDisplay:
-    """A renderer process with one nonblocking producer-side mailbox."""
+    """A renderer process with a non-blocking message mailbox."""
 
-    def __init__(self, view, width, refresh_per_second):
+    def __init__(
+        self, view: ConsoleView, width: int | None, refresh_per_second: float
+    ) -> None:
         self.mailbox = Mailbox()
         self.responses = Queue()
         self.error = None
@@ -136,7 +146,7 @@ class ProcessDisplay:
             self.dispose()
             raise
 
-    def publish(self, state) -> None:
+    def publish(self, state: dict[str, Any]) -> None:
         self.mailbox.update(state)
 
     def message(self, text: str | OutputLine) -> None:
@@ -169,7 +179,7 @@ class ProcessDisplay:
             message = f"Console renderer exited: {error}"
             self.responses.put({"error": message})
 
-    def close(self, state, interrupted: bool) -> None:
+    def close(self, state: dict[str, Any] | None, interrupted: bool) -> None:
         self.mailbox.close(state, interrupted)
         try:
             if self.sender is not None:
@@ -219,6 +229,6 @@ class ProcessDisplay:
         return True
 
     @staticmethod
-    def _close_stream(stream) -> None:
+    def _close_stream(stream: BinaryIO) -> None:
         with contextlib.suppress(OSError):
             stream.close()

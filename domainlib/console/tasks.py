@@ -4,7 +4,7 @@ from time import monotonic
 from typing import Any, Self
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from collections.abc import Iterator
+from collections.abc import Generator
 
 from rich.text import Text
 from rich.table import Table
@@ -264,8 +264,8 @@ class ProgressDisplay:
         total: int | None = None,
         unit: str = "items",
         parent: str | None = None,
-    ) -> Iterator[str]:
-        """Report success or failure around a bounded unit of work."""
+    ) -> Generator[str]:
+        """Report task success or failure."""
         name = self.add_task(label, total=total, unit=unit, parent=parent)
         self.start(name)
 

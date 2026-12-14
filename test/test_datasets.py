@@ -8,7 +8,11 @@ import torch
 import pytest
 
 from domainlib.domain import SequenceDomain
-from domainlib.dataset import BatchedSubset, HeterogeneousDataset
+from domainlib.dataset import (
+    BatchedSubset,
+    HeterogeneousDataset,
+    CompositeBatchedDataset,
+)
 from domainlib.datasets import RecordDataset
 from domainlib.domains.disk import DiskDomain
 from domainlib.datasets.disk import DiskDataset
@@ -62,6 +66,19 @@ def test_grouped_split_keeps_related_records_together() -> None:
     assert [item["id"] for item in first] == [3, 1]
     assert [item["id"] for item in second] == [2, 0]
     assert dataset.indices == [3, 2, 1, 0]
+
+
+def test_stratify_by_splits_each_named_stratum() -> None:
+    dataset = RecordDataset(
+        [{"site": site, "id": i} for i, site in enumerate("aaaabbbb")]
+    )
+
+    first, second = dataset.split(
+        [0.5, 0.5], stratify_by="site", require_each=True, shuffle_strata=False
+    )
+
+    assert sorted(first.indices) == [0, 1, 4, 5]
+    assert sorted(second.indices) == [2, 3, 6, 7]
 
 
 def test_record_cache_keeps_only_the_pre_transform() -> None:
@@ -140,6 +157,20 @@ def test_nested_subset_uses_parent_positions_and_transforms() -> None:
     assert list(subset) == [50, 80]
     assert nested[0] == 80
     assert dataset.indices == [2, 0, 1]
+
+
+def test_composite_view_respects_child_indices_and_transforms() -> None:
+    first = RecordDataset([1, 2, 3], post_transform=lambda value: value * 10)
+    first.indices = [2, 0]
+    second = RecordDataset([4, 5], post_transform=lambda value: -value)
+    composite = CompositeBatchedDataset([first, RecordDataset([]), second])
+
+    assert list(composite.items()) == [3, 1, 4, 5]
+    assert list(composite) == [30, 10, -4, -5]
+    composite.indices = [3, 0, 2]
+    assert list(composite) == [-5, 30, -4]
+    assert list(first) == [30, 10]
+    assert list(second) == [-4, -5]
 
 
 def test_balance_uses_nested_tensor_strata_inside_existing_view() -> None:

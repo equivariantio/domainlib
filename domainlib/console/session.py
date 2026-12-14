@@ -1,8 +1,9 @@
-"""Terminal ownership and view sessions."""
+"""Terminal management and view sessions."""
 
 import warnings
 from math import isfinite
 from time import monotonic
+from typing import Self
 from contextlib import ExitStack
 from collections.abc import Callable
 
@@ -49,11 +50,11 @@ class ConsoleSession:
         self.messages = OutputBuffer(getattr(view, "preview", 7))
         self.message_sink = message_sink
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         self.start()
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: object) -> None:
         self.close(interrupted=exc[0] is not None)
 
     def _interactive(self) -> bool:

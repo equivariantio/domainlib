@@ -23,7 +23,7 @@ def serializable(value: Any) -> Any:
 def field_values(
     records: Iterable[Mapping[str, Any]],
 ) -> dict[str, list[Any]]:
-    """Collect distinct field values in the provided order."""
+    """Collect distinct field values in the given order."""
     fields = {}
     for record in records:
         for field, value in record.items():

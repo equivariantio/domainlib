@@ -1,4 +1,4 @@
-"""Forward Python output through the process that owns the live region."""
+"""Forward Python output through the process managing the live region."""
 
 import re
 import sys
@@ -12,7 +12,7 @@ from contextlib import (
     redirect_stderr,
     redirect_stdout,
 )
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 
 from domainlib.console.messages import OutputLine, MAX_LINE_LENGTH
 
@@ -104,7 +104,7 @@ def _handlers() -> set[logging.Handler]:
 @contextmanager
 def forward_output(
     send: Callable[[str | OutputLine], None], *, tee: bool = False
-) -> Iterator[None]:
+) -> Generator[None]:
     """Use standard streams and existing logging handlers for a session."""
     with ExitStack() as resources:
         replacements = {}

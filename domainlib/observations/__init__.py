@@ -3,11 +3,15 @@
 TODO: this logic sits here as a reference for a future revisit. This allows the
 modules that require optional dependencies (torch) to still be imported like
 
-from domainlib.observations import SampledObservation
+.. code-block:: python
+
+    from domainlib.observations import SampledObservation
 
 rather than needing the full
 
-from domainlib.observations.sampled import SampledObservation
+.. code-block:: python
+
+    from domainlib.observations.sampled import SampledObservation
 
 The former is the pattern for modules sitting in subpackages that are eagerly
 imported; that's the standard route, no complications. But we can't eagerly
